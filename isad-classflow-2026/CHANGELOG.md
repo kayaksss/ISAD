@@ -2,6 +2,16 @@
 
 > 项目：ClassFlow 优化与完善（学号 [学号]）　格式：日期 + 类型 + 改动 + 验证
 
+## [1.2.0] - 2026-12-18
+
+### feat 学生中心课堂增强（P4 闭环 / 四个痛点全部解决）
+- 改动文件：新增 `05-实施成果/classflow-classroom.js`、`classflow-classroom.css`、`data/knowledge-index.json`、`data/sessions/ISAD-2026-12-18-演示班级.json`；更新 `build_demo.py`、`ClassFlow-交互演示.html`、`tests/demo-harness.js` 及输出、D1–D8 文档、README、现场演示脚本
+- 改动原因：原版教材偏教师授课视角；四个痛点中 P4（课堂数据只留 localStorage）此前仅有规范样例，用户提出应补齐所有痛点，并增加学生视角的身份、举手、提问、AI 助学、闯关与系统性学习地图
+- 改动内容：身份入口（学生/教师）、举手与取消、提问上墙（姓名/学号/班级，可置顶/处理）、点名快速标记并写回名单、AI 助学离线索引、随堂闯关、学习地图/简洁目录、字号三档、课堂数据 JSON 补丁生成
+- 验证命令：`node --check classflow-classroom.js`、`node tests/demo-harness.js`、`node tests/run-tests.js`
+- 验证结果：新脚本语法通过；演示页 6 段脚本全绿且新增 7 项断言通过；原 30/30 测试仍通过
+- 边界：全部为本地演示，不连接生产云端；真实服务端鉴权与跨设备实时仅写入设计说明，不宣称已实现
+
 ## [1.1.1] - 2026-12-18
 
 ### style 在线教材趣味化改版
