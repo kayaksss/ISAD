@@ -1,0 +1,36 @@
+========================================================
+ ClassFlow v1.1 自动化测试报告
+========================================================
+[PASS] A1-1 诊断行数=数据行数  (actual=5 expected=5)
+[PASS] A1-2 第2行专业空给出warn
+[PASS] A1-3 第3行重复学号被标记skip且含行号
+[PASS] A1-4 第4行非法学号被标记skip
+[PASS] A1-5 第5行正常无问题
+[PASS] A1-6 应跳过2行  (actual=2 expected=2)
+[PASS] A1-7 首条数据行号=2  (actual=2 expected=2)
+[PASS] A1-8 空行被跳过
+[PASS] A1-9 无表头首行行号=1  (actual=1 expected=1)
+[PASS] A2-1 弹幕去重后仅3条  (actual=3 expected=3)
+[PASS] A2-2 最大id更新为3
+[PASS] A3-1 SHA-256与标准库一致  (abc)
+[PASS] A3-2 SHA-256与标准库一致
+[PASS] A3-3 SHA-256与标准库一致  (中文测试)
+[PASS] A3-4 SHA-256与标准库一致  (isad-classflow-2026-v1:isad-teacher-2026)
+[PASS] A3-5 正确口令校验通过
+[PASS] A3-6 错误口令被拒绝
+[PASS] A3-7 空口令被拒绝
+[PASS] A3-8 源码无明文口令常量
+[PASS] A3-9 源码含加盐摘要字段
+[PASS] REG-1 名单解析行数=2  (actual=2 expected=2)
+[PASS] REG-2 列映射识别学号列
+[PASS] REG-3 rosterJson结构含课程/学生
+[PASS] REG-4 云端8接口齐全
+[PASS] A2-3 连续失败触发降级一次  (degrade=1)
+[PASS] A2-4 降级后 poll 已停止
+[PASS] A2-5 失败计数>=3  (fails=3)
+[PASS] A2-6 停止后不再空转（调用次数不增）  (n=3 prev=3)
+[PASS] A2-7 成功任务失败计数为0  (actual=0 expected=0)
+[PASS] A2-8 stop 幂等且状态为停止
+--------------------------------------------------------
+ 合计 30 项：通过 30 / 失败 0
+========================================================
