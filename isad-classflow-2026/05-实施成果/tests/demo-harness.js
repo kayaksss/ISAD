@@ -1,4 +1,4 @@
-/* 演示页可运行性验证：用最小 DOM 执行演示页内联的四段脚本 */
+/* 演示页可运行性验证：用最小 DOM 执行演示页内联的六段脚本 */
 var fs = require("fs");
 var path = require("path");
 var HTML = path.join(__dirname, "..", "ClassFlow-交互演示.html");
@@ -11,7 +11,7 @@ console.log("提取脚本段数:", scripts.length, "| 各段长度:", scripts.ma
 
 var listeners = {};
 function El(){
-  this.children = []; this.style = {}; this.attrs = {}; this.dataset = {};
+  this.children = []; this.childNodes = []; this.style = {}; this.attrs = {}; this.dataset = {};
   this.classList = { add:function(){}, remove:function(){}, toggle:function(){}, contains:function(){return false;} };
   this.innerHTML = ""; this.textContent = ""; this.value = ""; this.hidden = false;
 }
@@ -89,6 +89,21 @@ assert("学习伙伴趣味模块已加载", !!(global.ISADFun && global.ISADFun.
 assert("学习贴士可切换", (function(){
   var el = document.getElementById("dtText"); var before = el.textContent;
   global.ISADFun.nextTip(); return el.textContent !== before && el.textContent.length > 0;
+})());
+assert("教材知识索引已生成", Array.isArray(global.ISAD_KNOWLEDGE_INDEX) && global.ISAD_KNOWLEDGE_INDEX.length === 9);
+assert("课堂增强模块已加载", !!global.ISADClassroom);
+assert("AI 助学检索可用", !!(global.ISADClassroom && global.ISADClassroom.searchKnowledge("RAG").length > 0));
+assert("身份入口可提交", (function(){
+  document.getElementById("isdName").value = "演示学生";
+  return !!(global.ISADClassroom && global.ISADClassroom.submitIdentity());
+})());
+assert("随堂闯关可作答", (function(){
+  global.ISADClassroom.answerQuiz(0);
+  return global.ISADClassroom._state().quiz.answered === 1;
+})());
+assert("课堂数据补丁可生成", (function(){
+  var p = global.ISADClassroom.buildPatch();
+  return !!(p && p.字段口径 && p.字段口径.length > 0 && p.文件);
 })());
 assert("A3 正确口令通过", !!(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("isad-teacher-2026")));
 assert("A3 错误口令拒绝", !(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("wrong")));
