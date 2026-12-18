@@ -1,0 +1,18 @@
+{
+  "课堂号": "ISAD",
+  "题目id": 1,
+  "字段口径": ["id", "question_id", "display_name", "choice", "created_at"],
+  "说明": "答卷样例；choice 为选项下标(0=A)。学生端无法读取 answer_index，保证考核公平。",
+  "记录": [
+    { "id": 1, "question_id": 1, "display_name": "同学甲", "choice": 0, "created_at": "2026-12-11T19:08:10+08:00" },
+    { "id": 2, "question_id": 1, "display_name": "同学乙", "choice": 0, "created_at": "2026-12-11T19:08:22+08:00" },
+    { "id": 3, "question_id": 1, "display_name": "同学丙", "choice": 2, "created_at": "2026-12-11T19:08:35+08:00" },
+    { "id": 4, "question_id": 1, "display_name": "同学丁", "choice": 0, "created_at": "2026-12-11T19:08:41+08:00" }
+  ],
+  "统计快照": {
+    "总作答": 4,
+    "A": 3, "B": 0, "C": 1, "D": 0,
+    "正确率": "75%",
+    "正确答案": "A"
+  }
+}
