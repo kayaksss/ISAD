@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>ClassFlow v1.1 · 可交互演示成果</title>
+<title>《信息系统分析与设计》数字教材 · ClassFlow 交互演示</title>
 <style>
 /* ===========================================================
    《信息系统分析与设计》配套数字教材 · 全局样式
@@ -546,355 +546,735 @@ body.cf-lock{overflow:hidden}
 </style>
 <style>
 
-/* 教材外壳：知识正文为主，二次元装饰仅作淡雅点缀，字号放大护眼 */
-.demo-page{max-width:840px;margin:0 auto;padding:32px 24px 130px 400px}
-.hero{position:relative;padding:6px 0 8px}
-.hero::after{content:"\2726\00B7\2727";position:absolute;right:6px;top:-4px;color:rgba(191,142,134,.42);
-  font-size:20px;letter-spacing:7px;pointer-events:none}
-.hero-tag{display:inline-block;padding:5px 14px;border-radius:999px;background:var(--teal);color:#fff;
-  font-size:13px;font-weight:600;letter-spacing:.5px}
-.hero h1{font-size:30px;line-height:1.42;color:var(--dark);margin:16px 0 10px;letter-spacing:.3px}
-.hero-sub{color:var(--ink);font-size:17px;line-height:1.8}
-.hero-meta{margin-top:14px;padding:11px 15px;border-left:4px solid var(--gold);
-  background:rgba(191,165,112,.14);border-radius:0 10px 10px 0;font-size:14px;color:#77663A;line-height:1.7}
-.chapter{margin-top:30px;background:var(--card);border:1px solid var(--line);border-radius:18px;
-  padding:24px 28px;box-shadow:0 6px 22px rgba(74,70,62,.06)}
-.chapter h2{color:#5A7578;font-size:24px;margin:0 0 16px}
-.chapter h2::before{content:"\2740";color:var(--accent);font-size:20px;margin-right:8px}
-.chapter p{margin:12px 0;font-size:17px;line-height:1.85;color:var(--ink)}
-.chapter blockquote{margin:18px 0 0;padding:12px 16px;background:var(--light);border-left:4px solid var(--accent);
-  border-radius:0 10px 10px 0;color:var(--mute);font-size:15px;line-height:1.75}
-@media (max-width: 900px){ .demo-page{padding:22px 16px 130px} .hero h1{font-size:25px} .chapter p{font-size:16px} }
+/* 演示控件：默认收起，右下角小按钮，展开为紧凑面板 */
+.cf-demo{position:fixed;right:24px;bottom:92px;z-index:9600;font-family:inherit}
+.cf-demo-toggle{border:1px solid var(--line);background:var(--card);color:#5A7578;border-radius:999px;
+  padding:8px 16px;font-size:13.5px;font-weight:600;cursor:pointer;min-height:40px;
+  box-shadow:0 8px 22px rgba(74,70,62,.16);transition:transform .15s,box-shadow .15s,background .15s}
+.cf-demo-toggle:hover{transform:translateY(-2px);background:var(--light);box-shadow:0 12px 26px rgba(74,70,62,.22)}
+.cf-demo-toggle:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cf-demo-panel{position:absolute;right:0;bottom:52px;width:320px;max-height:70vh;overflow:auto;
+  background:var(--card);border:1px solid var(--line);border-radius:16px;box-shadow:0 18px 44px rgba(74,70,62,.22);
+  font-family:inherit;font-size:14px;line-height:1.6}
+.cf-demo-head{padding:13px 16px;font-size:15px;font-weight:700;color:var(--dark);
+  border-bottom:1px solid var(--line);background:linear-gradient(135deg,rgba(110,135,142,.14),rgba(191,142,134,.10));
+  border-radius:16px 16px 0 0}
+.cf-demo-head::before{content:"\2726";color:var(--accent);margin-right:7px}
+.cf-demo-body{padding:12px 16px}
+.cf-demo-row{margin-bottom:12px}
+.cf-demo-row b{display:block;color:#5A7578;font-size:14px;margin-bottom:6px}
+.cf-demo-btns{display:flex;gap:7px;flex-wrap:wrap}
+.cf-demo-btns button{flex:1;min-width:96px;min-height:38px;border:0;border-radius:9px;padding:8px 10px;
+  background:var(--teal);color:#fff;font-size:13px;font-weight:600;cursor:pointer;transition:transform .15s,background .15s}
+.cf-demo-btns button:hover{transform:translateY(-1px);background:#5C757C}
+.cf-demo-btns button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.cf-demo-btns button.g{background:var(--card);color:#5A7578;border:1px solid var(--teal)}
+.cf-demo-btns button.g:hover{background:var(--light)}
+.cf-demo-tip{margin:4px 0 12px;padding:9px 11px;border-radius:10px;font-size:12.5px;color:#7A6738;
+  background:rgba(191,165,112,.16);border:1px solid rgba(191,165,112,.38)}
+@media (max-width:900px){.cf-demo-panel{width:min(320px,calc(100vw - 48px))}}
 
 </style>
 <style>
 
-/* 演示导航：莫兰迪雾蓝灰 + 克制的二次元点缀，字号放大、点击区更友好 */
-.cf-nav{position:fixed;left:20px;top:20px;z-index:9500;width:352px;max-height:calc(100vh - 40px);overflow:auto;
-  background:var(--card);border:1px solid var(--line);border-radius:18px;box-shadow:0 16px 44px rgba(74,70,62,.16);
-  font-family:inherit;font-size:15px;line-height:1.65;scrollbar-width:thin}
-.cf-nav::-webkit-scrollbar{width:8px}
-.cf-nav::-webkit-scrollbar-thumb{background:var(--line);border-radius:8px}
-.cf-nav h2{margin:0;padding:16px 18px;font-size:17px;font-weight:700;color:var(--dark);
-  border-bottom:1px solid var(--line);display:flex;align-items:center;gap:9px;
-  background:linear-gradient(135deg,rgba(126,154,158,.14),rgba(191,142,134,.10))}
-.cf-nav h2::before{content:"\2726";color:var(--accent);font-size:16px}
-.cf-nav .cf-badge{display:inline-block;padding:3px 10px;border-radius:999px;background:rgba(126,154,158,.18);
-  color:#5A7578;font-size:12px;font-weight:600;margin-left:auto;white-space:nowrap}
-.cf-nav .cf-body{padding:14px 18px}
-.cf-nav .cf-step{margin:0 0 13px;padding:12px 14px;border:1px solid var(--line);border-radius:14px;background:var(--light)}
-.cf-nav .cf-step b{display:block;color:#5A7578;margin-bottom:5px;font-size:15px}
-.cf-nav .cf-step p{margin:3px 0;color:var(--mute);font-size:14px}
-.cf-nav code{background:rgba(126,154,158,.16);padding:1px 6px;border-radius:5px;font-size:13px;color:#5A7578}
-.cf-nav .cf-btnrow{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
-.cf-nav button{flex:1;min-width:104px;border:0;border-radius:10px;padding:10px 12px;background:var(--teal);color:#fff;
-  font-size:14px;font-weight:600;line-height:1.4;cursor:pointer;min-height:40px;
-  transition:transform .15s,box-shadow .15s,background .15s}
-.cf-nav button:hover{transform:translateY(-2px);background:#5C757C;box-shadow:0 8px 18px rgba(92,117,124,.30)}
-.cf-nav button:active{transform:translateY(0)}
-.cf-nav button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
-.cf-nav button.ghost{background:var(--card);color:#5A7578;border:1px solid var(--teal)}
-.cf-nav button.ghost:hover{background:rgba(126,154,158,.10);color:#4E6B70}
-.cf-nav .cf-tip{margin-top:12px;padding:11px 13px;border-radius:12px;background:rgba(191,165,112,.16);
-  border:1px solid rgba(191,165,112,.40);color:#7A6738;font-size:13.5px;line-height:1.6}
-.cf-nav .cf-status{margin-top:10px;font-size:13.5px;color:var(--mute)}
-@media (max-width: 900px){ .cf-nav{position:static;width:auto;max-height:none;margin:14px;box-shadow:none} }
-
-</style>
-<style>
-
-/* ===== 莫兰迪主题覆盖层（最后加载，统一全页色调与字号） ===== */
+/* ===== 莫兰迪主题覆盖层（最后加载，只改视觉，不碰脚本逻辑） ===== */
 :root{
-  --dark:#454642; --teal:#6E878E; --teal2:#93ACA9; --accent:#BF8E86;
+  --dark:#4A4B47; --teal:#6E878E; --teal2:#93ACA9; --accent:#BF8E86;
   --gold:#BFA570; --light:#F1EEE8; --card:#FCFAF7; --ink:#4E4C47;
   --mute:#87827A; --line:#E0DAD0; --ok:#7E9A80; --bad:#B47970;
-  --bg-1:#F5F2EC; --bg-2:#EFEBF1; --shadow-soft:rgba(80,76,68,.13);
+  --bg-1:#F5F2EC; --bg-2:#EFEAF1; --shadow-soft:rgba(80,76,68,.13);
+  --maxw:1180px;
 }
-html,body{background:linear-gradient(135deg,var(--bg-1),var(--bg-2));background-attachment:fixed}
-body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-apple-system,"Segoe UI",sans-serif;
-  font-size:16px;color:var(--ink)}
+html,body{background:linear-gradient(135deg,var(--bg-1),var(--bg-2))!important;background-attachment:fixed}
+body{font-family:"PingFang SC","Microsoft YaHei","Microsoft YaHei UI",system-ui,-apple-system,"Segoe UI",sans-serif!important;
+  font-size:17px!important;color:var(--ink)!important;line-height:1.85}
+body::before,body::after{opacity:.16!important}  /* 光斑柔化，避免花哨 */
 
-/* 覆盖教材门户自带的深青 hero：改为浅色留白，消除深底暗字与残留光斑 */
-.hero{position:relative;overflow:visible;background:transparent;color:var(--ink);padding:6px 0 8px;box-shadow:none}
-.hero::before{display:none}
-.hero::after{content:"\2726\00B7\2727";position:absolute;right:6px;top:-4px;inset:auto 6px auto auto;
-  width:auto;height:auto;background:none;border-radius:0;transform:none;
-  color:rgba(191,142,134,.42);font-size:20px;letter-spacing:7px;pointer-events:none}
-.hero h1{color:var(--dark);text-shadow:none}
-.hero p{opacity:1;text-shadow:none}
-.hero-tag{background:var(--teal);color:#fff}
+/* 顶栏：莫兰迪雾蓝灰，白字 */
+.topbar{background:linear-gradient(135deg,#6E878E,#83999A)!important;color:#fff!important}
+.topbar .brand small{opacity:.86}
+.topbar nav a{color:#F3F6F5!important}
+.topbar nav a:hover{color:#fff!important}
 
-/* 悬浮条主体 */
+/* hero：浅色留白 + 深字，消除深青底与残留光斑 */
+.hero{background:linear-gradient(135deg,#F0EBE5,#E9EEEA 55%,#F0E7E3)!important;color:var(--ink)!important;
+  padding:40px 0 34px!important;box-shadow:none!important}
+.hero::before,.hero::after{display:none!important}
+.hero .wrap{position:relative;z-index:1}
+.hero h1{color:var(--dark)!important;text-shadow:none!important;font-size:32px!important;line-height:1.4}
+.hero p{color:var(--ink)!important;opacity:1!important;text-shadow:none!important;font-size:16.5px!important;max-width:900px!important}
+.kicker{color:#8A6F4E!important;background:rgba(191,165,112,.22)!important;border-color:rgba(191,165,112,.45)!important;
+  letter-spacing:2px;font-size:13px!important}
+
+/* 章节标题与九宫格卡片 */
+.section-title{color:var(--dark)!important;font-size:23px!important}
+.section-title::before{content:"\2726";color:var(--accent);opacity:.55;font-size:.8em;margin-right:8px}
+.grid9{grid-template-columns:repeat(3,1fr)}
+.ch-card{background:var(--card)!important;border-color:var(--line)!important;border-radius:18px!important;
+  padding:18px 18px 20px!important;box-shadow:0 8px 22px rgba(80,76,68,.06)!important}
+.ch-card::before{background:linear-gradient(90deg,var(--teal),var(--accent),var(--gold))!important}
+.ch-card:hover{border-color:rgba(110,135,142,.35)!important}
+.ch-card .no{font-size:14px!important;color:#5A7578!important}
+.ch-card h3{font-size:17px!important;color:var(--dark)!important;margin:7px 0 9px!important}
+.ch-card p{font-size:14.5px!important;color:var(--mute)!important;line-height:1.7}
+.ch-card.ready::after{color:#5A7A5D!important}
+.feature-list{gap:14px}
+.feature{background:var(--card)!important;border-color:var(--line)!important;border-radius:14px!important;
+  padding:16px 18px!important;font-size:15.5px!important;box-shadow:0 8px 18px rgba(80,76,68,.05)!important}
+.feature b{color:#5A7578!important}
+.note{background:rgba(191,165,112,.12)!important;border-color:rgba(191,165,112,.45)!important;
+  border-left-color:var(--gold)!important;color:#7A6738!important;font-size:15px!important}
+.progress-shell{background:rgba(110,135,142,.14)!important;border-color:var(--line)!important;height:16px!important}
+.progress-fill{background:linear-gradient(90deg,#6E878E,#93ACA9,#BF8E86)!important;box-shadow:none!important}
+.progress-txt{font-size:14.5px!important;color:var(--mute)!important}
+.term{color:#5A7578!important;border-bottom-color:var(--teal)!important}
+#termtip{background:var(--dark)!important}
+
+/* 悬浮条与所有交互元素：莫兰迪化 + 字号放大 + 焦点反馈 */
 .cf-dock{font-size:15px}
-.cf-toggle{background:linear-gradient(135deg,#6E878E,#93ACA9);box-shadow:0 12px 28px rgba(110,135,142,.34);
-  font-size:15px;padding:11px 17px}
-.cf-toggle:hover{box-shadow:0 16px 32px rgba(110,135,142,.42)}
-.cf-mark{background:rgba(255,255,255,.22)}
-.cf-tools{background:var(--card);border-color:var(--line);box-shadow:0 12px 30px rgba(74,70,62,.16)}
-.cf-tool{font-size:14px;color:var(--dark)}
-.cf-tool:hover{background:var(--light);color:#5A7578}
-.cf-tool.on{background:rgba(126,154,158,.20);color:#4E6B70}
-.cf-ico{background:linear-gradient(135deg,rgba(110,135,142,.14),rgba(191,142,134,.18));color:#5A7578}
-
-/* 弹窗 */
-.cf-modal{background:rgba(69,70,66,.50)}
-.cf-modal-card{background:var(--card);border-color:var(--line);box-shadow:0 24px 70px rgba(69,70,66,.28)}
-.cf-modal-head{background:linear-gradient(135deg,#5E6E6A,#6E878E)}
-.cf-modal-title{font-size:18px}
-.cf-modal-close:hover{background:rgba(255,255,255,.32)}
-.cf-modal-body{font-size:15px}
-.cf-modal-foot{background:var(--light)}
-.cf-sub{font-size:14px;color:var(--mute)}
-.cf-sub code,.cf-ok code{background:rgba(110,135,142,.14);color:#5A7578;font-size:13px}
-.cf-ok-inline{color:#5A7578}
-.cf-btn{background:var(--teal);border-color:var(--teal);font-size:14px;padding:9px 16px;border-radius:9px}
-.cf-btn:hover{background:#5C757C;border-color:#5C757C}
-.cf-btn.ghost{background:var(--card);color:#5A7578}
-.cf-btn.ghost:hover{background:var(--light)}
-.cf-btn.danger{color:#9B635B;border-color:rgba(180,121,112,.45)}
-.cf-btn.danger:hover{background:rgba(180,121,112,.12)}
+.cf-toggle{background:linear-gradient(135deg,#6E878E,#93ACA9)!important;box-shadow:0 12px 28px rgba(110,135,142,.34)!important;font-size:15px!important;padding:11px 17px!important}
+.cf-toggle:hover{box-shadow:0 16px 32px rgba(110,135,142,.42)!important}
+.cf-mark{background:rgba(255,255,255,.22)!important}
+.cf-tools{background:var(--card)!important;border-color:var(--line)!important;box-shadow:0 12px 30px rgba(74,70,62,.16)!important}
+.cf-tool{font-size:14px!important;color:var(--dark)!important}
+.cf-tool:hover{background:var(--light)!important;color:#5A7578!important}
+.cf-tool.on{background:rgba(110,135,142,.20)!important;color:#4E6B70!important}
+.cf-ico{background:linear-gradient(135deg,rgba(110,135,142,.14),rgba(191,142,134,.18))!important;color:#5A7578!important}
+.cf-modal{background:rgba(69,70,66,.50)!important}
+.cf-modal-card{background:var(--card)!important;border-color:var(--line)!important;box-shadow:0 24px 70px rgba(69,70,66,.28)!important}
+.cf-modal-head{background:linear-gradient(135deg,#5E6E6A,#6E878E)!important}
+.cf-modal-title{font-size:18px!important}
+.cf-modal-body{font-size:15px!important}
+.cf-modal-foot{background:var(--light)!important}
+.cf-sub{font-size:14px!important;color:var(--mute)!important}
+.cf-sub code,.cf-ok code{background:rgba(110,135,142,.14)!important;color:#5A7578!important;font-size:13px!important}
+.cf-btn{background:var(--teal)!important;border-color:var(--teal)!important;font-size:14px!important;padding:9px 16px!important;border-radius:9px!important}
+.cf-btn:hover{background:#5C757C!important;border-color:#5C757C!important}
+.cf-btn.ghost{background:var(--card)!important;color:#5A7578!important}
+.cf-btn.ghost:hover{background:var(--light)!important}
+.cf-btn.danger{color:#9B635B!important;border-color:rgba(180,121,112,.45)!important}
+.cf-btn.danger:hover{background:rgba(180,121,112,.12)!important}
 .cf-btn:focus-visible,.cf-tool:focus-visible,.cf-chip:focus-visible,.cf-toggle:focus-visible,
 .cf-preview-table select:focus-visible,input:focus-visible,textarea:focus-visible,select:focus-visible{
-  outline:3px solid var(--accent);outline-offset:2px}
-.cf-check{font-size:14px}
-.cf-field{font-size:14px;color:var(--mute)}
-.cf-field>span{color:var(--dark);font-size:15px}
-.cf-field textarea,.cf-field input[type=text],.cf-field input[type=file],.cf-field input:not([type]){
-  border-color:var(--line);font-size:14px;background:var(--card)}
-.cf-field textarea{line-height:1.7;min-height:160px}
-.cf-preview{border-color:rgba(110,135,142,.38);background:var(--light)}
-.cf-preview-head{font-size:13.5px}
-.cf-preview-table select{border-color:var(--line);font-size:13px}
-.cf-ok{background:rgba(126,154,128,.16);border-color:rgba(126,154,128,.42);border-left-color:var(--ok);font-size:14.5px}
-.cf-ok b{color:#5A7A5D}
-.cf-json-preview{background:#4A4A46;color:#EFE9DF}
-
-/* 名单表与考勤状态：保留语义区分，整体换成莫兰迪灰调 */
-.cf-stat{background:var(--light);border-color:var(--line);font-size:13px}
-.cf-stat b{color:var(--dark);font-size:14px}
-.cf-search{font-size:14px;border-color:var(--line)}
-.cf-chip{font-size:13px;border-color:var(--line)}
-.cf-chip.on{background:var(--teal);border-color:var(--teal)}
-.cf-table{font-size:14px}
-.cf-table th,.cf-table td{border-bottom-color:var(--line)}
-.cf-table thead th{background:var(--light);color:var(--dark)}
-.cf-table tbody tr:hover{background:rgba(110,135,142,.06)}
-.cf-table td input,.cf-table td select{font-size:13.5px}
-.cf-s-normal{background:rgba(126,154,128,.18) !important;color:#527055 !important;border-color:rgba(126,154,128,.45) !important}
-.cf-s-leave{background:rgba(191,165,112,.20) !important;color:#7E6A3A !important;border-color:rgba(191,165,112,.50) !important}
-.cf-s-absent{background:rgba(180,121,112,.18) !important;color:#965F57 !important;border-color:rgba(180,121,112,.45) !important}
-.cf-s-late{background:rgba(146,140,170,.20) !important;color:#6B6486 !important;border-color:rgba(146,140,170,.48) !important}
-.cf-s-early{background:rgba(135,130,122,.16) !important;color:#665F57 !important;border-color:rgba(135,130,122,.40) !important}
-.cf-s-other{background:rgba(160,140,150,.18) !important;color:#756173 !important;border-color:rgba(160,140,150,.45) !important}
-
-/* A1 校验高亮：莫兰迪化，红=错误 / 麦色=提醒 / 绿=通过 */
-.cf-validate-summary{background:rgba(191,165,112,.16);border-color:rgba(191,165,112,.42);color:#77663A;font-size:13.5px}
-.cf-preview-table tr.cf-row-invalid{background:rgba(180,121,112,.14) !important}
-.cf-preview-table tr.cf-row-warn{background:rgba(191,165,112,.18) !important}
-.cf-preview-table td.cf-issue{font-size:13px}
-.cf-issue-error{color:#A4655C}
-.cf-issue-warn{color:#96793F}
-.cf-issue-ok{color:#5C8060}
-
-/* 互动、弹幕、练习与提示 */
-.cf-practice-card{background:linear-gradient(180deg,var(--card),var(--light));font-size:14px}
-.cf-practice-card b{color:#5A7578;font-size:13px}
-.cf-toast{background:#4E4C47;font-size:14px;padding:10px 18px}
-.cf-toast.warn{background:#8A6A3C}
-.cf-live-head{background:var(--light);font-size:13.5px}
-.cf-badge{background:rgba(126,154,158,.20);color:#4E6B70}
-.cf-badge.teacher{background:rgba(146,140,170,.20);color:#655E80}
-.cf-h4{color:var(--dark);border-left-color:var(--teal);font-size:15px}
-.cf-dm-row{font-size:13.5px}
-.cf-dm-nick{color:#5A7578}
-.cf-q-stem{font-size:14.5px}
-.cf-q-opt{font-size:14px}
-.cf-q-opt:hover{border-color:var(--teal);background:rgba(110,135,142,.10)}
-.cf-q-opt.picked{border-color:var(--teal);background:rgba(110,135,142,.18)}
-.cf-dm-hide,.cf-dm-hidden{font-size:12.5px}
-.cf-q-row{font-size:13.5px}
-.cf-q-row .cf-btn{font-size:12.5px}
-.cf-live-head .cf-btn{font-size:13px;padding:5px 12px}
-.cf-badge{font-size:13px}
-.cf-json-preview{font-size:12.5px;line-height:1.7}
+  outline:3px solid var(--accent)!important;outline-offset:2px}
+.cf-field{font-size:14px!important;color:var(--mute)!important}
+.cf-field>span{color:var(--dark)!important;font-size:15px!important}
+.cf-field textarea,.cf-field input[type=text],.cf-field input[type=file],.cf-field input:not([type]){border-color:var(--line)!important;font-size:14px!important;background:var(--card)!important}
+.cf-field textarea{line-height:1.7!important;min-height:160px!important}
+.cf-preview{border-color:rgba(110,135,142,.38)!important;background:var(--light)!important}
+.cf-preview-head{font-size:13.5px!important}
+.cf-preview-table select{border-color:var(--line)!important;font-size:13px!important}
+.cf-ok{background:rgba(126,154,128,.16)!important;border-color:rgba(126,154,128,.42)!important;border-left-color:var(--ok)!important;font-size:14.5px!important}
+.cf-ok b{color:#5A7A5D!important}
+.cf-stat{background:var(--light)!important;border-color:var(--line)!important;font-size:13px!important}
+.cf-stat b{color:var(--dark)!important;font-size:14px!important}
+.cf-search{font-size:14px!important;border-color:var(--line)!important}
+.cf-chip{font-size:13px!important;border-color:var(--line)!important}
+.cf-chip.on{background:var(--teal)!important;border-color:var(--teal)!important}
+.cf-table{font-size:14px!important}
+.cf-table th,.cf-table td{border-bottom-color:var(--line)!important}
+.cf-table thead th{background:var(--light)!important;color:var(--dark)!important}
+.cf-table tbody tr:hover{background:rgba(110,135,142,.06)!important}
+.cf-table td input,.cf-table td select{font-size:13.5px!important}
+.cf-s-normal{background:rgba(126,154,128,.18)!important;color:#527055!important;border-color:rgba(126,154,128,.45)!important}
+.cf-s-leave{background:rgba(191,165,112,.20)!important;color:#7E6A3A!important;border-color:rgba(191,165,112,.50)!important}
+.cf-s-absent{background:rgba(180,121,112,.18)!important;color:#965F57!important;border-color:rgba(180,121,112,.45)!important}
+.cf-s-late{background:rgba(146,140,170,.20)!important;color:#6B6486!important;border-color:rgba(146,140,170,.48)!important}
+.cf-s-early{background:rgba(135,130,122,.16)!important;color:#665F57!important;border-color:rgba(135,130,122,.40)!important}
+.cf-s-other{background:rgba(160,140,150,.18)!important;color:#756173!important;border-color:rgba(160,140,150,.45)!important}
+.cf-validate-summary{background:rgba(191,165,112,.16)!important;border-color:rgba(191,165,112,.42)!important;color:#77663A!important;font-size:13.5px!important}
+.cf-preview-table tr.cf-row-invalid{background:rgba(180,121,112,.14)!important}
+.cf-preview-table tr.cf-row-warn{background:rgba(191,165,112,.18)!important}
+.cf-issue-error{color:#A4655C!important}
+.cf-issue-warn{color:#96793F!important}
+.cf-issue-ok{color:#5C8060!important}
+.cf-practice-card{background:linear-gradient(180deg,var(--card),var(--light))!important;font-size:14px!important}
+.cf-toast{background:#4E4C47!important;font-size:14px!important;padding:10px 18px!important}
+.cf-toast.warn{background:#8A6A3C!important}
+.cf-live-head{background:var(--light)!important;font-size:13.5px!important}
+.cf-badge{background:rgba(110,135,142,.20)!important;color:#4E6B70!important;font-size:13px!important}
+.cf-badge.teacher{background:rgba(146,140,170,.20)!important;color:#655E80!important}
+.cf-h4{color:var(--dark)!important;border-left-color:var(--teal)!important;font-size:15px!important}
+.cf-dm-row{font-size:13.5px!important}
+.cf-dm-nick{color:#5A7578!important}
+.cf-q-stem{font-size:14.5px!important}
+.cf-q-opt{font-size:14px!important}
+.cf-q-opt:hover{border-color:var(--teal)!important;background:rgba(110,135,142,.10)!important}
+.cf-q-opt.picked{border-color:var(--teal)!important;background:rgba(110,135,142,.18)!important}
+.cf-dm-hide,.cf-dm-hidden{font-size:12.5px!important}
+.cf-q-row{font-size:13.5px!important}
+.cf-live-head .cf-btn{font-size:13px!important;padding:5px 12px!important}
+.cf-json-preview{font-size:12.5px!important;line-height:1.7!important}
+@media (max-width:900px){.hero h1{font-size:26px!important}.section-title{font-size:20px!important}.grid9{grid-template-columns:1fr!important}.feature-list{grid-template-columns:1fr!important}}
 
 </style>
 </head>
 <body>
 
-<aside class="cf-nav" id="cfNav">
-  <h2>ClassFlow v1.1 · 交互演示 <span class="cf-badge">本地 Mock</span></h2>
-  <div class="cf-body">
-    <div class="cf-step">
-      <b>① 名单健壮性（A1）</b>
-      <p>点右下角 <code>ClassFlow → 名单</code>，在文本框粘贴示例（含重复学号、非法学号、空专业），点「解析并预览」。</p>
-      <div class="cf-btnrow">
-        <button type="button" onclick="CFDemo.fillRoster()">填入示例名单</button>
-        <button type="button" class="ghost" onclick="CFDemo.openDock()">展开工具条</button>
-      </div>
-    </div>
-    <div class="cf-step">
-      <b>② 云端互动可靠性（A2）</b>
-      <p>进入课堂后弹幕约 2 秒同步、去重；开启「模拟断网」可看连续失败降级提示，关闭后恢复。</p>
-      <div class="cf-btnrow">
-        <button type="button" onclick="CFDemo.seed()">装载示例数据</button>
-        <button type="button" class="ghost" id="cfFailBtn" onclick="CFDemo.toggleFail()">模拟断网：关</button>
-      </div>
-    </div>
-    <div class="cf-step">
-      <b>③ 教师身份（A3）</b>
-      <p>点 <code>互动 → 身份选教师</code>，输错口令被拒；正确口令 <code>isad-teacher-2026</code> 通过。源码仅存加盐 SHA-256 摘要，无明文。</p>
-      <div class="cf-btnrow">
-        <button type="button" onclick="CFDemo.checkCode('wrong')">试错误口令</button>
-        <button type="button" class="ghost" onclick="CFDemo.checkCode('isad-teacher-2026')">试正确口令</button>
-      </div>
-    </div>
-    <div class="cf-step">
-      <b>④ 原五类功能回归</b>
-      <p>名单 / 互动 / 弹幕 / 练习 / 上传 五个入口均在，v1.0 功能未破坏。</p>
-    </div>
-    <div class="cf-tip">本页为<strong>本地离线演示</strong>：云端数据由浏览器 localStorage 模拟，全程不访问、不写入线上生产云端，符合考试数据边界。所有交互逻辑来自交付的 classflow.js / classflow-cloud.js 原文。</div>
-    <div class="cf-status" id="cfNavStatus">Mock 数据统计：加载中…</div>
-    <div class="cf-btnrow"><button type="button" class="ghost" onclick="CFDemo.resetAll()">清空演示数据并刷新</button></div>
+<header class="topbar">
+  <div class="wrap">
+    <div class="brand">《信息系统分析与设计》· 数字教材
+      <small>信息资源管理专业·丁家友</small></div>
+    <nav>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/index.html" target="_blank">首页</a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/课程实验环境.html" target="_blank">实验环境</a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/project-packs.html" target="_blank">场景项目包</a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/lab-redesign.html" target="_blank">实验体系</a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html" target="_blank">附录</a>
+      <a href="https://github.com/DSDH-Python/ISAD" target="_blank" rel="noopener noreferrer">仓库</a>
+    </nav>
   </div>
-</aside>
+</header>
 
-<main class="demo-page">
-  <div class="hero">
-    <div class="hero-tag">《信息系统分析与设计》· 课堂互动系统</div>
-    <h1>面向真实课堂的 ClassFlow 系统优化与完善</h1>
-    <p class="hero-sub">本页是期末实验的<strong>可交互演示成果</strong>：左侧为演示导航，右下角为改进后的真实 ClassFlow 悬浮条（v1.1）。所有交互均来自交付源码，云端由本地 Mock 模拟。</p>
-    <div class="hero-meta">改进项：A1 名单健壮性 · A2 云端互动可靠性 · A3 教师身份改进　|　学号 [学号]　姓名 [姓名]</div>
+<section class="hero">
+  <div class="wrap">
+    <span class="kicker">DIGITAL TEXTBOOK · 交互式深读教材</span>
+    <h1>信息系统分析与设计（智能体实战版）</h1>
+    <p>本数字教材是《信息系统分析与设计》课程的<b>独立深读层</b>：系统完成体系化阐述、
+       方法推导、案例延展与上机实验，不依赖任何外部课件即可独立阅读。课程以「智能体 开发」为贯穿性实践主线，
+       重构信息系统分析与设计的经典方法论（规划—需求—设计—实施）。授课对象为信息资源管理大类专业大二学生，
+       共 17 教学周（每周 2 讲 + 2 上机实验）。</p>
   </div>
-  <section class="chapter">
-    <h2>第 2 章　信息系统开发生命周期</h2>
-    <p>信息系统开发通常遵循规划、需求分析、总体设计、详细设计、实施、测试与部署交付等阶段。各阶段产出相互衔接，形成可追溯的文档链条。</p>
-    <p>本演示将生命周期方法落实到一次具体的课堂互动系统改进中：从痛点识别出发，经过需求与design，最终以可运行代码与实测证据交付。</p>
-    <blockquote>提示：这是一个用于演示 ClassFlow 悬浮条的教材页外壳；真实教材共有九章，此处仅保留正文版式与交互挂载点。</blockquote>
-  </section>
+</section>
+
+<main class="wrap">
+
+  <h2 class="section-title">我的学习进度</h2>
+  <div class="progress-shell"><div class="progress-fill" id="progress-fill" role="progressbar" aria-label="课程阅读进度" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0"></div></div>
+  <div class="progress-txt" id="progress-txt" role="status" aria-live="polite">读取中…</div>
+  <p class="note">进度保存在本机浏览器（localStorage），仅用于个人学习跟踪，不会上传。</p>
+
+    <h2 class="section-title">全书知识图谱</h2>
+  <div style="background:#fff;border:1px solid #D8E4EA;border-radius:14px;padding:10px;margin:0 auto 18px;max-width:1000px">
+  <svg viewBox="0 0 960 600" role="img" aria-label="全书知识图谱：九章主线与三条贯穿线" style="width:100%;height:auto;display:block;font-family:inherit">
+    <defs>
+      <marker id="arr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#0F6E8C"/></marker>
+    </defs>
+    <rect x="0" y="0" width="960" height="600" rx="14" fill="#FFFFFF" stroke="#D8E4EA"/>
+    <text x="28" y="34" font-size="14" font-weight="700" fill="#0B4A5E">一条主线（第 1 → 9 章）＋ 三条贯穿线</text>
+    <text x="932" y="34" font-size="11" fill="#6B7B85" text-anchor="end">点击章节方块可进入对应章</text>
+
+    <!-- 主线节点 · 第一行 1-5 -->
+    <g font-size="13" font-weight="700" fill="#0B4A5E" text-anchor="middle">
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch01.html" target="_blank" style="cursor:pointer" aria-label="进入第1章"><g><rect x="18" y="56" width="175" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="105" y="86">01 信息系统与智能体</text><text x="105" y="106" font-size="10.5" font-weight="400" fill="#5B6B75">智能体四能力 · 感知—决策—行动</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch02.html" target="_blank" style="cursor:pointer" aria-label="进入第2章"><g><rect x="205" y="56" width="175" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="292" y="86">02 规划与可行性</text><text x="292" y="106" font-size="10.5" font-weight="400" fill="#5B6B75">立项说明书 · 可行性四维度</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch03.html" target="_blank" style="cursor:pointer" aria-label="进入第3章"><g><rect x="392" y="56" width="175" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="479" y="86">03 需求分析</text><text x="479" y="106" font-size="10.5" font-weight="400" fill="#5B6B75">用例图 · 需求 ID · RTM</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch04.html" target="_blank" style="cursor:pointer" aria-label="进入第4章"><g><rect x="579" y="56" width="175" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="666" y="86">04 总体设计与架构</text><text x="666" y="106" font-size="10.5" font-weight="400" fill="#5B6B75">组件图 · 时序图 · MCP 契约</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch05.html" target="_blank" style="cursor:pointer" aria-label="进入第5章"><g><rect x="766" y="56" width="175" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="853" y="86">05 知识库与提示词</text><text x="853" y="106" font-size="10.5" font-weight="400" fill="#5B6B75">RAG 原理 · ERD→字段映射</text></g></a>
+      <!-- 第二行 6-9 -->
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch06.html" target="_blank" style="cursor:pointer" aria-label="进入第6章"><g><rect x="28" y="208" width="214" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="135" y="238">06 记忆与多模态</text><text x="135" y="258" font-size="10.5" font-weight="400" fill="#5B6B75">记忆三工具 · 图像入知识库</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch07.html" target="_blank" style="cursor:pointer" aria-label="进入第7章"><g><rect x="258" y="208" width="214" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="365" y="238">07 工作流与多智能体</text><text x="365" y="258" font-size="10.5" font-weight="400" fill="#5B6B75">嵌套编排 · 多 Agent 协作</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch08.html" target="_blank" style="cursor:pointer" aria-label="进入第8章"><g><rect x="488" y="208" width="214" height="76" rx="10" fill="#EAF3F7" stroke="#0F6E8C" stroke-width="1.5"/><text x="595" y="238">08 低代码与 AI 编程</text><text x="595" y="258" font-size="10.5" font-weight="400" fill="#5B6B75">描述即开发 · 工程纪律</text></g></a>
+      <a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch09.html" target="_blank" style="cursor:pointer" aria-label="进入第9章"><g><rect x="718" y="208" width="214" height="76" rx="10" fill="#E7F4F0" stroke="#3FA796" stroke-width="1.8"/><text x="825" y="238" fill="#1F6B5C">09 实施测试与项目管理</text><text x="825" y="258" font-size="10.5" font-weight="400" fill="#5B6B75">四级评测 · Capstone 收口</text></g></a>
+    </g>
+    <!-- 主线箭头 -->
+    <g stroke="#0F6E8C" stroke-width="1.8" fill="none">
+      <line x1="193" y1="94" x2="203" y2="94" marker-end="url(#arr)"/>
+      <line x1="380" y1="94" x2="390" y2="94" marker-end="url(#arr)"/>
+      <line x1="567" y1="94" x2="577" y2="94" marker-end="url(#arr)"/>
+      <line x1="754" y1="94" x2="764" y2="94" marker-end="url(#arr)"/>
+      <path d="M 853 134 V 172 H 135 V 204" marker-end="url(#arr)"/>
+      <line x1="242" y1="246" x2="256" y2="246" marker-end="url(#arr)"/>
+      <line x1="472" y1="246" x2="486" y2="246" marker-end="url(#arr)"/>
+      <line x1="702" y1="246" x2="716" y2="246" marker-end="url(#arr)"/>
+    </g>
+    <!-- 跨章证据映射虚线：3→9 -->
+    <path d="M 479 134 C 479 180, 825 150, 825 204" stroke="#E0A82E" stroke-width="1.4" fill="none" stroke-dasharray="5 4"/>
+    <text x="640" y="166" font-size="10.5" fill="#9A7B1A" text-anchor="middle">需求 ID → 测试用例追踪（3→9）</text>
+
+    <!-- 贯穿线色带 -->
+    <g font-size="11.5">
+      <rect x="18" y="316" width="924" height="46" rx="9" fill="#E7F4F0" stroke="#3FA796"/>
+      <text x="34" y="336" font-weight="700" fill="#1F6B5C">贯穿线 ① 项目包主线</text>
+      <text x="34" y="353" fill="#2E6E5F">A 档案/政务 · B 图书馆 · C 竞争情报 —— 一套项目贯穿第 1–9 章，前章交接物即后章输入（S-R-C-F-P-M-W-T-U 编号链）</text>
+      <rect x="392" y="372" width="550" height="46" rx="9" fill="#EAF3F7" stroke="#0F6E8C"/>
+      <text x="408" y="392" font-weight="700" fill="#0B4A5E">贯穿线 ② 知识库 · RAG · 提示词</text>
+      <text x="408" y="409" fill="#3E5866">需求探索(3) → 防御性设计(4) → 字段映射(5) → 表达洞察(6) → 知识节点(7) → 产品化证据(8–9)</text>
+      <rect x="392" y="428" width="540" height="46" rx="9" fill="#FFF6E5" stroke="#E0A82E"/>
+      <text x="408" y="448" font-weight="700" fill="#9A7B1A">贯穿线 ③ 可验证证据链</text>
+      <text x="408" y="465" fill="#8A6E22">需求 ID·用例·RTM(3) → 组件图·时序图·MCP 契约(4) → 测试用例追踪矩阵·四级评测(9)</text>
+      <line x1="479" y1="134" x2="479" y2="370" stroke="#0F6E8C" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.55"/>
+      <line x1="825" y1="284" x2="825" y2="426" stroke="#E0A82E" stroke-width="1.2" stroke-dasharray="4 4" opacity="0.55"/>
+    </g>
+
+    <!-- 课程目标 CO1-6 -->
+    <g font-size="11" text-anchor="middle">
+      <g><rect x="22" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="95" y="514" font-weight="700" fill="#0B4A5E">CO1 系统思维</text><text x="95" y="532" fill="#5B6B75">智能体认知 · 第1章</text></g>
+      <g><rect x="176" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="249" y="514" font-weight="700" fill="#0B4A5E">CO2 规划论证</text><text x="249" y="532" fill="#5B6B75">可行性 · 第2章</text></g>
+      <g><rect x="330" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="403" y="514" font-weight="700" fill="#0B4A5E">CO3 需求规格</text><text x="403" y="532" fill="#5B6B75">用例·提示词 · 第3章</text></g>
+      <g><rect x="484" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="557" y="514" font-weight="700" fill="#0B4A5E">CO4 架构与知识</text><text x="557" y="532" fill="#5B6B75">设计·RAG · 第4–6章</text></g>
+      <g><rect x="638" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="711" y="514" font-weight="700" fill="#0B4A5E">CO5 编排与实现</text><text x="711" y="532" fill="#5B6B75">多Agent·低代码 · 第7–8章</text></g>
+      <g><rect x="792" y="492" width="146" height="54" rx="8" fill="#F4F8FA" stroke="#C9D8E0"/><text x="865" y="514" font-weight="700" fill="#0B4A5E">CO6 测试与治理</text><text x="865" y="532" fill="#5B6B75">评测·项目 · 第9章</text></g>
+    </g>
+    <text x="28" y="578" font-size="10.5" fill="#6B7B85">图例：实线箭头 = 章间学习顺序　·　虚线 = 跨章证据映射　·　色带 = 三条贯穿主线（项目包 / 知识库 / 证据链）　·　每章实验交接物即下一章输入</text>
+  </svg>
+  </div>
+  <p class="note">每章按「课程导学 / 课程内容 / 练习思考」三部分组织：课程导学含 1 例真实案例导入（选自中国信通院《2026 智能经济新形态》汇编）；拓展与前沿内容已按主题融入各编号小节；练习思考按前沿文献、上机实验、案例分析、本章小结排列（共 18 例案例分析）。单选题与延伸思考题汇总于配套雨课堂题集。</p>
+
+  <h2 class="section-title">九章入口（点击进入）</h2>
+  <div class="grid9">
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch01.html" target="_blank">
+      <div class="no">第 1 章</div><h3>信息系统与智能体概述</h3>
+      <p>认识智能体、四大核心能力、感知—决策—行动循环、平台选型</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch02.html" target="_blank"><div class="no">第 2 章</div><h3>信息系统规划与可行性分析</h3><p>生命周期、立项、可行性四维度、智能体项目特殊考量</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch03.html" target="_blank"><div class="no">第 3 章</div><h3>系统需求分析</h3><p>需求获取、功能/非功能、对话式需求、提示词即规格</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch04.html" target="_blank"><div class="no">第 4 章</div><h3>系统总体设计与智能体架构</h3><p>设计原则、Coze 架构、插件/工作流、组件图</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch05.html" target="_blank"><div class="no">第 5 章</div><h3>知识库设计与提示词工程</h3><p>提示词组成、RAG 原理、知识库配置、上下文工程</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch06.html" target="_blank"><div class="no">第 6 章</div><h3>智能体记忆与多模态设计</h3><p>记忆三工具、记忆 vs 知识、多模态能力</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch07.html" target="_blank"><div class="no">第 7 章</div><h3>复杂工作流与多智能体系统</h3><p>进阶节点、嵌套、多 Agent 模式、协作时序</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch08.html" target="_blank"><div class="no">第 8 章</div><h3>低代码应用开发与 AI 编程</h3><p>智能体 vs 低代码、开发流程、事件绑定、AI 编程</p></a>
+    <a class="ch-card ready" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch09.html" target="_blank"><div class="no">第 9 章</div><h3>系统实施测试与项目管理</h3><p>实施发布、测试策略、运维、Capstone 项目</p></a>
+  </div>
+
+  <h2 class="section-title">大类场景项目包（3 套）</h2>
+  <div class="feature-list">
+    <div class="feature"><b>① 档案 / 政务知识问答</b><br>权限前置、可溯源问答、利用工单流转。适合档案学与政务信息管理方向。<a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/project-packs.html#pack-a" target="_blank">查看项目包 →</a></div>
+    <div class="feature"><b>② 图书馆参考咨询</b><br>馆藏结构化查询、读者权限过滤、咨询转人工与低代码应用。适合图书馆学方向。<a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/project-packs.html#pack-b" target="_blank">查看项目包 →</a></div>
+    <div class="feature"><b>③ 企业竞争情报与流程自动化</b><br>定时采集、去重、结构化简报、表格与邮件联动。适合信息资源管理与企业情报方向。<a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/project-packs.html#pack-c" target="_blank">查看项目包 →</a></div>
+    <div class="feature"><b>统一模板与量规</b><br>三套包共享“需求 ID—数据模型—架构接口—测试追踪—交付评分”模板，可直接用于跨方向互评与达成度统计。</div>
+  </div>
+
+  <h2 class="section-title">实验体系重构（AI 时代）</h2>
+  <div class="feature-list">
+    <div class="feature"><b>平台无关 · 能力为本</b><br>九章实验只考能力证据，不考平台操作；扣子/Coze 等界面图降为示意，Dify、本地脚本或纸笔流程图均可完成。</div>
+    <div class="feature"><b>抗 AI 代做四机制</b><br>一人一数（学号末位数据包）、过程留痕（失败与版本）、现场验证（3 分钟追问）、AI 披露与纠错。</div>
+    <div class="feature"><b>九章同一项目</b><br>S-/R-/C-/F-/P-/M-/W-/T-/U- 九类编号贯穿，前一章交接物直接作为后一章输入；第 9 章统一收口。<a href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/lab-redesign.html" target="_blank">查看实验体系 →</a></div>
+  </div>
+
+  <h2 class="section-title">数字教材的"数字"特性</h2>
+  <div class="feature-list">
+    <div class="feature"><b>① 雨课堂练习</b><br>每章单选题与延伸思考题已汇总为可导入雨课堂的 Word 题集，即时判分并显示解析，巩固每章要点。</div>
+    <div class="feature"><b>② 术语浮窗</b><br>专业术语（如<span class="term" data-def="智能体：能感知环境、自主决策并采取行动以实现目标的软件实体。">智能体</span>）悬停即显释义，降低阅读门槛。</div>
+    <div class="feature"><b>③ 知识地图</b><br>首页 9 章全景导航 + 章节内可折叠"延伸卡"，建立全局认知结构。</div>
+    <div class="feature"><b>④ 进度跟踪 + 导出 PDF</b><br>本地记录已读章节；一键将当前章导出为 PDF，便于离线或纸数融合。</div>
+  </div>
+  <p class="note">说明：全 9 章已按「课程导学 / 课程内容 / 练习思考」三部分统一重构：课程导学含 1 例真实<b>案例导入</b>；拓展与前沿内容已按主题融入各编号小节；练习思考按<b>前沿文献、上机实验、案例分析、本章小结</b>排列，案例分析含 3 道延伸思考题（共 18 例）。每章单选题与延伸思考题汇总于配套雨课堂题集。附录提供术语表、UML 速查、考核说明、职业导航与 98 例案例库。点击任意章卡即可阅读。</p>
+
+  <h2 class="section-title" id="appendix">附录（已上线）</h2>
+  <div class="feature-list">
+    <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html" target="_blank" style="text-decoration:none"><b>术语表</b><br>全书关键概念对照（中英文 + 定义）。</a>
+    <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html" target="_blank" style="text-decoration:none"><b>UML 速查</b><br>用例图 / 类图 / 活动图 / 时序图 / 状态图 / 组件图 / 部署图示例索引。</a>
+    <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html" target="_blank" style="text-decoration:none"><b>考核说明</b><br>过程(40%)+综合项目(40%)+期末(20%) 与量规。</a>
+      <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html#cases" target="_blank" style="text-decoration:none"><b>案例库（98 例）</b><br>智能体创新实践案例全文收录，按八大板块编排，可作综合项目与竞赛选题池。</a>
+<a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html" target="_blank" style="text-decoration:none"><b>资源索引</b><br>ima 知识库《智能体宇宙》《AI前沿研究报告》等来源标注。</a>
+    <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html#cert" target="_blank" style="text-decoration:none"><b>职业导航 · 职业地图</b><br>37 项国家职业（含薪资参考）与软考/CISA/监理资格「岗位—认证」双视图。</a>
+    <a class="feature" href="https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/../pages/appendix.html#cases" target="_blank" style="text-decoration:none"><b>智能体创新实践案例库</b><br>信通院 116 例真实智能体案例：18 例入各章，98 例全文收录，可作项目选题池。</a>
+  </div>
+
 </main>
+
+<div id="termtip"></div>
+
+
+
+
+
+<div class="cf-demo" id="cfDemo">
+  <button type="button" class="cf-demo-toggle" id="cfDemoToggle" onclick="CFDemo.toggle()" aria-expanded="false" title="现场演示控制">演示</button>
+  <aside class="cf-demo-panel" id="cfDemoPanel" hidden>
+    <div class="cf-demo-head">ClassFlow v1.1 · 现场演示</div>
+    <div class="cf-demo-body">
+      <div class="cf-demo-row"><b>① 名单健壮性 A1</b>
+        <div class="cf-demo-btns"><button type="button" onclick="CFDemo.fillRoster()">填入示例名单</button><button type="button" class="g" onclick="CFDemo.openDock()">展开工具条</button></div></div>
+      <div class="cf-demo-row"><b>② 云端可靠性 A2</b>
+        <div class="cf-demo-btns"><button type="button" onclick="CFDemo.seed()">装载互动数据</button><button type="button" class="g" id="cfFailBtn" onclick="CFDemo.toggleFail()">模拟断网：关</button></div></div>
+      <div class="cf-demo-row"><b>③ 教师身份 A3</b>
+        <div class="cf-demo-btns"><button type="button" onclick="CFDemo.checkCode('wrong')">试错误口令</button><button type="button" class="g" onclick="CFDemo.checkCode('isad-teacher-2026')">试正确口令</button></div></div>
+      <p class="cf-demo-tip">本地离线演示：云端数据由 localStorage 模拟，不访问、不写入线上生产云端。交互逻辑来自交付源码。</p>
+      <div class="cf-demo-btns"><button type="button" class="g" onclick="CFDemo.resetAll()">清空演示数据并刷新</button></div>
+    </div>
+  </aside>
+</div>
 
 <script>
 
 /* ===== 本地 Mock 云端 SDK：模拟 WorkBuddyCloud，仅存 localStorage，绝不联网 ===== */
 (function(){
   var LS = "cf_mock_db_v1";
-  function load(){
-    try { return JSON.parse(localStorage.getItem(LS) || "{}"); }
-    catch(e){ return {}; }
-  }
+  function load(){ try { return JSON.parse(localStorage.getItem(LS) || "{}"); } catch(e){ return {}; } }
   function save(db){ localStorage.setItem(LS, JSON.stringify(db)); }
-  function table(name){
-    var db = load();
-    if(!db[name]) { db[name] = []; save(db); }
-    return db[name];
-  }
-  function nextId(name){
-    var rows = table(name);
-    var max = 0;
-    rows.forEach(function(r){ if((r.id|0) > max) max = r.id|0; });
-    return max + 1;
-  }
+  function table(name){ var db=load(); if(!db[name]){db[name]=[];save(db);} return db[name]; }
+  function nextId(name){ var max=0; table(name).forEach(function(r){if((r.id|0)>max)max=r.id|0;}); return max+1; }
   function clone(o){ return JSON.parse(JSON.stringify(o)); }
-
-  /* 链式查询构造器：支持 from(t).insert(v).select(c) / .select(c).eq(..).gt(..).order(..).limit(..) / .update(v).eq(..).select(c) */
-  function Query(name){
-    this._name = name; this._op = null; this._data = null;
-    this._filters = []; this._order = null; this._limit = null;
-  }
+  function Query(name){ this._name=name;this._op=null;this._data=null;this._filters=[];this._order=null;this._limit=null; }
   Query.prototype._run = function(){
-    var self = this;
+    var self=this;
     return new Promise(function(resolve){
-      var db = load();
-      var rows = (db[self._name] || []).map(clone);
-      if(self._op === "insert"){
-        var rec = clone(self._data || {});
-        rec.id = nextId(self._name);
-        rec.created_at = rec.created_at || new Date().toISOString();
-        db[self._name].push(rec); save(db);
-        resolve({data:[clone(rec)]}); return;
+      var db=load(); var rows=(db[self._name]||[]).map(clone);
+      if(self._op==="insert"){
+        var rec=clone(self._data||{}); rec.id=nextId(self._name);
+        rec.created_at=rec.created_at||new Date().toISOString();
+        db[self._name].push(rec); save(db); resolve({data:[clone(rec)]}); return;
       }
-      if(self._op === "update"){
-        rows = rows.map(function(r){
-          if(self._filters.every(function(f){ return String(r[f.k]) === String(f.v); })){
-            var n = clone(r);
-            Object.keys(self._data || {}).forEach(function(k){ n[k] = self._data[k]; });
-            return n;
-          }
-          return r;
+      if(self._op==="update"){
+        rows=rows.map(function(r){
+          if(self._filters.every(function(f){return String(r[f.k])===String(f.v);})){
+            var n=clone(r); Object.keys(self._data||{}).forEach(function(k){n[k]=self._data[k];}); return n;
+          } return r;
         });
-        db[self._name] = rows; save(db);
-        resolve({data: rows.filter(function(r){
-          return self._filters.every(function(f){ return String(r[f.k]) === String(f.v); });
-        })}); return;
+        db[self._name]=rows; save(db);
+        resolve({data:rows.filter(function(r){return self._filters.every(function(f){return String(r[f.k])===String(f.v);});})}); return;
       }
       self._filters.forEach(function(f){
-        if(f.op === "eq") rows = rows.filter(function(r){ return String(r[f.k]) === String(f.v); });
-        else if(f.op === "gt") rows = rows.filter(function(r){ return Number(r[f.k]) > Number(f.v); });
+        if(f.op==="eq") rows=rows.filter(function(r){return String(r[f.k])===String(f.v);});
+        else if(f.op==="gt") rows=rows.filter(function(r){return Number(r[f.k])>Number(f.v);});
       });
-      if(self._order){
-        var key = self._order.k, asc = self._order.asc !== false;
-        rows.sort(function(a,b){
-          var x = a[key], y = b[key];
-          if(x === y) return 0;
-          return (x > y ? 1 : -1) * (asc ? 1 : -1);
-        });
-      }
-      if(self._limit) rows = rows.slice(0, self._limit);
-      resolve({data: rows});
+      if(self._order){ var key=self._order.k, asc=self._order.asc!==false;
+        rows.sort(function(a,b){var x=a[key],y=b[key];if(x===y)return 0;return (x>y?1:-1)*(asc?1:-1);}); }
+      if(self._limit) rows=rows.slice(0,self._limit);
+      resolve({data:rows});
     });
   };
-  /* 让查询对象可直接 .then(unwrap)，与云端 SDK 行为一致 */
-  Query.prototype.then = function(onOk, onErr){ return this._run().then(onOk, onErr); };
-  Query.prototype.select = function(){ return this; };
-  Query.prototype.insert = function(v){ this._op = "insert"; this._data = v; return this; };
-  Query.prototype.update = function(v){ this._op = "update"; this._data = v; return this; };
-  Query.prototype.eq = function(k,v){ this._filters.push({op:"eq", k:k, v:v}); return this; };
-  Query.prototype.gt = function(k,v){ this._filters.push({op:"gt", k:k, v:v}); return this; };
-  Query.prototype.order = function(k,opt){ this._order = {k:k, asc:!(opt && opt.ascending === false)}; return this; };
-  Query.prototype.limit = function(n){ this._limit = n; return this; };
+  Query.prototype.then=function(onOk,onErr){return this._run().then(onOk,onErr);};
+  Query.prototype.select=function(){return this;};
+  Query.prototype.insert=function(v){this._op="insert";this._data=v;return this;};
+  Query.prototype.update=function(v){this._op="update";this._data=v;return this;};
+  Query.prototype.eq=function(k,v){this._filters.push({op:"eq",k:k,v:v});return this;};
+  Query.prototype.gt=function(k,v){this._filters.push({op:"gt",k:k,v:v});return this;};
+  Query.prototype.order=function(k,opt){this._order={k:k,asc:!(opt&&opt.ascending===false)};return this;};
+  Query.prototype.limit=function(n){this._limit=n;return this;};
+  window.WorkBuddyCloud={ createWorkBuddyCloud:function(){ return {database:{from:function(name){return new Query(name);}},_isMock:true}; } };
 
-  window.WorkBuddyCloud = {
-    createWorkBuddyCloud: function(cfg){
-      return {
-        database: {
-          from: function(name){ return new Query(name); }
-        },
-        _isMock: true
-      };
-    }
-  };
-
-  /* 演示导航面板用的辅助 API */
-  window.CFDemo = {
-    reset: function(){ localStorage.removeItem(LS); },
-    seed: function(){
-      var db = load();
-      db.cf_danmaku = [
-        {id:1, room:"ISAD", content:"老师，这里的哈希校验是怎么做的？", nickname:"同学甲", visible:true, created_at:new Date().toISOString()},
-        {id:2, room:"ISAD", content:"名单重复学号会被跳过吗？", nickname:"同学乙", visible:true, created_at:new Date().toISOString()}
+  window.CFDemo={
+    reset:function(){localStorage.removeItem(LS);},
+    seed:function(){
+      var db=load();
+      db.cf_danmaku=[
+        {id:1,room:"ISAD",content:"老师，这里的哈希校验是怎么做的？",nickname:"同学甲",visible:true,created_at:new Date().toISOString()},
+        {id:2,room:"ISAD",content:"名单重复学号会被跳过吗？",nickname:"同学乙",visible:true,created_at:new Date().toISOString()}
       ];
-      db.cf_questions = [
-        {id:1, room:"ISAD", stem:"需求分析阶段的核心产出是什么？", options:JSON.stringify(["需求规格说明书","项目计划","测试报告","用户手册"]), answer_index:0, explanation:"需求规格说明书是需求阶段的标志性产出。", published:true, updated_at:new Date().toISOString()}
+      db.cf_questions=[
+        {id:1,room:"ISAD",stem:"需求分析阶段的核心产出是什么？",options:JSON.stringify(["需求规格说明书","项目计划","测试报告","用户手册"]),answer_index:0,explanation:"需求规格说明书是需求阶段的标志性产出。",published:true,updated_at:new Date().toISOString()}
       ];
-      db.cf_answers = [];
-      save(db);
+      db.cf_answers=[]; save(db);
     },
-    setFailMode: function(on){ this._fail = !!on; },
-    getFailMode: function(){ return !!this._fail; },
-    stats: function(){
-      var db = load();
-      return {danmaku:(db.cf_danmaku||[]).length, questions:(db.cf_questions||[]).length, answers:(db.cf_answers||[]).length};
-    }
+    setFailMode:function(on){this._fail=!!on;},
+    getFailMode:function(){return !!this._fail;},
+    stats:function(){var db=load();return {danmaku:(db.cf_danmaku||[]).length,questions:(db.cf_questions||[]).length,answers:(db.cf_answers||[]).length};}
   };
-  /* 故障注入：让云端查询抛错，用于现场演示 A2 降级 */
-  var _origThen = Query.prototype.then;
-  Query.prototype.then = function(onOk, onErr){
-    if(window.CFDemo && window.CFDemo.getFailMode()){
-      return Promise.reject(new Error("【演示】模拟云端连接失败")).then(onOk, onErr);
-    }
-    return _origThen.call(this, onOk, onErr);
+  var _origThen=Query.prototype.then;
+  Query.prototype.then=function(onOk,onErr){
+    if(window.CFDemo&&window.CFDemo.getFailMode()) return Promise.reject(new Error("【演示】模拟云端连接失败")).then(onOk,onErr);
+    return _origThen.call(this,onOk,onErr);
   };
+})();
+
+</script>
+<script>
+/* ===========================================================
+   《信息系统分析与设计》配套数字教材 · 交互脚本
+   功能：术语浮窗 / 进度跟踪 / 标记已读 / 导出PDF
+   =========================================================== */
+(function(){
+  "use strict";
+
+  /* ---------- 1. 进度跟踪（localStorage） ---------- */
+  var TOTAL = 9;
+  function key(ch){ return "isad_dt_ch" + ch + "_read"; }
+  function showStorageError(error){
+    if(!error || (error.name !== "SecurityError" && error.name !== "QuotaExceededError")) throw error;
+    var txt = document.getElementById("progress-txt");
+    if(txt) txt.textContent = "无法访问本地学习进度（浏览器存储受限），请检查浏览器设置后重试。";
+    var btn = document.getElementById("markRead");
+    if(btn){
+      btn.textContent = "本地进度不可用";
+      btn.setAttribute("aria-label", "无法访问本地学习进度，请检查浏览器设置后重试");
+      btn.setAttribute("aria-live", "polite");
+      btn.disabled = true;
+    }
+    return false;
+  }
+  function isRead(ch){
+    try { return localStorage.getItem(key(ch)) === "1"; }
+    catch(error){ showStorageError(error); return null; }
+  }
+  function setRead(ch, v){
+    try { localStorage.setItem(key(ch), v ? "1" : "0"); return true; }
+    catch(error){ return showStorageError(error); }
+  }
+
+  function renderIndexProgress(){
+    var bar = document.getElementById("progress-fill");
+    var txt = document.getElementById("progress-txt");
+    if(!bar) return;
+    var n = 0;
+    for(var i=1;i<=TOTAL;i++){
+      var read = isRead(i);
+      if(read === null) return;
+      if(read) n++;
+    }
+    var pct = Math.round(n/TOTAL*100);
+    bar.style.width = pct + "%";
+    bar.setAttribute("aria-valuenow", pct);
+    if(txt) txt.textContent = "已读 " + n + " / " + TOTAL + " 章（" + pct + "%）";
+  }
+
+  /* ---------- 2. 标记本章已读 ---------- */
+  function wireMarkRead(){
+    var btn = document.getElementById("markRead");
+    if(!btn) return;
+    var ch = btn.getAttribute("data-ch");
+    function sync(){
+      var dot = document.getElementById("readDot");
+      var read = isRead(ch);
+      btn.disabled = read === null;
+      if(read === null) return;
+      btn.textContent = read ? "✓ 已标记为已读" : "标记为已读";
+      btn.classList.toggle("ghost", read);
+      btn.setAttribute("aria-pressed", String(read));
+      if(dot) dot.classList.toggle("on", read);
+    }
+    sync();
+    btn.addEventListener("click", function(){
+      var read = isRead(ch);
+      if(read === null || !setRead(ch, !read)) return;
+      sync();
+      renderIndexProgress();
+    });
+  }
+
+  /* ---------- 3. 术语浮窗 ---------- */
+  function wireTerms(){
+    var tip = document.getElementById("termtip");
+    if(!tip) return;
+    tip.setAttribute("role", "tooltip");
+    Array.prototype.forEach.call(document.querySelectorAll(".term"), function(t){
+      if(!t.hasAttribute("tabindex")) t.tabIndex = 0;
+    });
+    function show(t){
+      if(!t) return;
+      if(!t.hasAttribute("tabindex")) t.tabIndex = 0;
+      var describedBy = (t.getAttribute("aria-describedby") || "").split(/\s+/).filter(Boolean);
+      if(describedBy.indexOf("termtip") === -1) describedBy.push("termtip");
+      t.setAttribute("aria-describedby", describedBy.join(" "));
+      tip.textContent = t.getAttribute("data-def") || "";
+      tip.style.display = "block";
+      var r = t.getBoundingClientRect();
+      var x = Math.min(Math.max(8, r.left), window.innerWidth - tip.offsetWidth - 8);
+      var y = r.bottom + 8;
+      if(y + tip.offsetHeight > window.innerHeight) y = r.top - tip.offsetHeight - 8;
+      y = Math.max(8, Math.min(y, window.innerHeight - tip.offsetHeight - 8));
+      tip.style.left = x + "px";
+      tip.style.top = y + "px";
+    }
+    function termFromEvent(e){ return e.target.closest && e.target.closest(".term"); }
+    document.addEventListener("mouseover", function(e){
+      var t = termFromEvent(e);
+      if(t && !t.contains(e.relatedTarget)) show(t);
+    });
+    document.addEventListener("mouseout", function(e){
+      var t = termFromEvent(e);
+      if(t && !t.contains(e.relatedTarget)) tip.style.display = "none";
+    });
+    document.addEventListener("focusin", function(e){ show(termFromEvent(e)); });
+    document.addEventListener("focusout", function(e){
+      var t = termFromEvent(e);
+      if(t && !t.contains(e.relatedTarget)) tip.style.display = "none";
+    });
+  }
+
+  /* ---------- 5. 导出 PDF（调用浏览器打印） ---------- */
+  function wirePrint(){
+    var b = document.getElementById("exportPdf");
+    if(b) b.addEventListener("click", function(){ window.print(); });
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    renderIndexProgress();
+    wireMarkRead();
+    wireTerms();
+    wirePrint();
+  });
+})();
+
+
+/* ---------- 6. 原版课件对照：内嵌轮播 + 灯箱（渐进增强） ---------- */
+(function(){
+  "use strict";
+
+  var lb, lbImg, lbCount, lbPrev, lbNext, lbState = null;
+
+  /* ---- 灯箱（沿用 #pptLightbox 全屏遮罩，增加前后翻页与页码） ---- */
+  function ensureBox(){
+    if(lb) return lb;
+    lb = document.createElement("div");
+    lb.id = "pptLightbox";
+    lb.setAttribute("role", "dialog");
+    lb.setAttribute("aria-modal", "true");
+    lb.setAttribute("aria-label", "课件图片浏览");
+    lb.tabIndex = -1;
+    lb.innerHTML =
+      '<span class="lb-count"></span>' +
+      '<button class="lb-nav lb-prev" type="button" aria-label="上一页">\u2039</button>' +
+      '<img alt="放大查看">' +
+      '<button class="lb-nav lb-next" type="button" aria-label="下一页">\u203a</button>';
+    document.body.appendChild(lb);
+    lbImg   = lb.querySelector("img");
+    lbCount = lb.querySelector(".lb-count");
+    lbPrev  = lb.querySelector(".lb-prev");
+    lbNext  = lb.querySelector(".lb-next");
+    lb.addEventListener("click", function(e){ if(e.target === lbPrev || e.target === lbNext) return; close(); });
+    lbPrev.addEventListener("click", function(e){ e.stopPropagation(); nav(-1); });
+    lbNext.addEventListener("click", function(e){ e.stopPropagation(); nav(1); });
+    return lb;
+  }
+  function sync(){
+    if(!lbState) return;
+    var st = lbState.gallery.__ppt;
+    lbImg.src = st.slides[lbState.index].getAttribute("src");
+    lbImg.alt = st.slides[lbState.index].getAttribute("alt") || "放大查看课件图片";
+    lbCount.textContent = (lbState.index + 1) + " / " + st.total;
+  }
+  var previousFocus = null;
+  function openLightbox(gallery, index){
+    ensureBox();
+    previousFocus = document.activeElement;
+    lbState = {gallery:gallery, index:index};
+    sync();
+    lb.style.display = "flex";
+    lb.focus();
+  }
+  function nav(d){
+    if(!lbState) return;
+    var st = lbState.gallery.__ppt;
+    var n = lbState.index + d;
+    if(n < 0 || n >= st.total) return;
+    lbState.index = n;
+    st.go(n);            /* 主图与灯箱同步 */
+  }
+  function close(){
+    lb.style.display = "none";
+    lbState = null;
+    if(previousFocus && typeof previousFocus.focus === "function") previousFocus.focus();
+    previousFocus = null;
+  }
+  window.__pptSyncLightbox = function(gallery, idx){
+    if(lbState && lbState.gallery === gallery){ lbState.index = idx; sync(); }
+  };
+  document.addEventListener("keydown", function(e){
+    if(!lbState) return;
+    if(e.key === "ArrowLeft"){ nav(-1); }
+    else if(e.key === "ArrowRight"){ nav(1); }
+    else if(e.key === "Escape"){ close(); }
+    else if(e.key === "Tab"){
+      if(document.activeElement === lb){
+        e.preventDefault();
+        (e.shiftKey ? lbNext : lbPrev).focus();
+      }else if(e.shiftKey && document.activeElement === lbPrev){
+        e.preventDefault();
+        lbNext.focus();
+      }else if(!e.shiftKey && document.activeElement === lbNext){
+        e.preventDefault();
+        lbPrev.focus();
+      }
+    }
+  });
+
+  /* ---- 把每个 .ppt-gallery 就地升级为「单页大图 + 左右箭头」轮播 ---- */
+  function buildCarousel(gallery){
+    if(gallery.classList.contains("ppt-enhanced")) return;      /* 幂等 */
+    var imgs = Array.prototype.slice.call(gallery.querySelectorAll("figure img"));
+    if(imgs.length < 1) return;
+    if(imgs.length === 1){
+      gallery.classList.add("ppt-single");
+      gallery.__ppt = {go:function(){}, total:1, slides:imgs};
+      imgs[0].setAttribute("tabindex", "0");
+      imgs[0].setAttribute("role", "button");
+      var alt = imgs[0].getAttribute("alt");
+      imgs[0].setAttribute("aria-label", alt ? "放大查看：" + alt : "放大查看课件图片");
+      imgs[0].addEventListener("click", function(){ openLightbox(gallery, 0); });
+      imgs[0].addEventListener("keydown", function(e){
+        if(e.key === "Enter" || e.key === " "){
+          e.preventDefault();
+          openLightbox(gallery, 0);
+        }
+      });
+      return;
+    }
+    gallery.classList.add("ppt-enhanced");
+
+    var wrap = document.createElement("div");
+    wrap.className = "ppt-carousel";
+    wrap.tabIndex = 0;
+    wrap.setAttribute("role", "region");
+    wrap.setAttribute("aria-roledescription", "轮播");
+    wrap.setAttribute("aria-label", "课件轮播，共 " + imgs.length + " 页");
+    wrap.innerHTML =
+      '<div class="ppt-stage">' +
+        '<img class="ppt-current" alt="">' +
+        '<button class="ppt-zoombtn" type="button">放大</button>' +
+        '<span class="ppt-count" role="status" aria-live="polite" aria-atomic="true"></span>' +
+        '<button class="ppt-nav ppt-prev" type="button" aria-label="上一页">\u2039</button>' +
+        '<button class="ppt-nav ppt-next" type="button" aria-label="下一页">\u203a</button>' +
+      '</div>' +
+      '<div class="ppt-bar">' +
+        '<button class="ppt-first" type="button">\u00ab 首页</button>' +
+        '<button class="ppt-previous" type="button">\u2039 上一页</button>' +
+        '<input class="ppt-jump" type="number" min="1" value="1" aria-label="跳转到页码">' +
+        '<span class="ppt-total"></span>' +
+        '<button class="ppt-nextb" type="button">下一页 \u203a</button>' +
+        '<button class="ppt-last" type="button">末页 \u00bb</button>' +
+      '</div>';
+    gallery.insertBefore(wrap, gallery.firstChild);
+
+    var cur   = wrap.querySelector(".ppt-current");
+    var count = wrap.querySelector(".ppt-count");
+    var total = wrap.querySelector(".ppt-total");
+    var jump  = wrap.querySelector(".ppt-jump");
+    var N = imgs.length, idx = 0;
+    total.textContent = "/ " + N;
+    jump.max = N;
+
+    var prevBtns = [wrap.querySelector(".ppt-prev"), wrap.querySelector(".ppt-previous"), wrap.querySelector(".ppt-first")];
+    var nextBtns = [wrap.querySelector(".ppt-next"), wrap.querySelector(".ppt-nextb"), wrap.querySelector(".ppt-last")];
+
+    function render(){
+      cur.setAttribute("src", imgs[idx].getAttribute("src"));
+      cur.setAttribute("alt", imgs[idx].getAttribute("alt") || "");
+      count.textContent = (idx + 1) + " / " + N;
+      jump.value = idx + 1;
+      prevBtns.forEach(function(b){ b.disabled = (idx === 0); });
+      nextBtns.forEach(function(b){ b.disabled = (idx === N - 1); });
+      if(window.__pptSyncLightbox) window.__pptSyncLightbox(gallery, idx);
+    }
+    function go(n){ idx = Math.max(0, Math.min(N - 1, n)); render(); }
+    gallery.__ppt = {go: go, total: N, slides: imgs};
+
+    wrap.querySelector(".ppt-prev").addEventListener("click", function(e){ e.stopPropagation(); go(idx - 1); });
+    wrap.querySelector(".ppt-previous").addEventListener("click", function(e){ e.stopPropagation(); go(idx - 1); });
+    wrap.querySelector(".ppt-next").addEventListener("click", function(e){ e.stopPropagation(); go(idx + 1); });
+    wrap.querySelector(".ppt-nextb").addEventListener("click", function(e){ e.stopPropagation(); go(idx + 1); });
+    wrap.querySelector(".ppt-first").addEventListener("click", function(e){ e.stopPropagation(); go(0); });
+    wrap.querySelector(".ppt-last").addEventListener("click", function(e){ e.stopPropagation(); go(N - 1); });
+    jump.addEventListener("change", function(){ var v = parseInt(jump.value, 10); go(isNaN(v) ? idx : v - 1); });
+    jump.addEventListener("keydown", function(e){ if(e.key === "Enter"){ e.preventDefault(); var v = parseInt(jump.value, 10); go(isNaN(v) ? idx : v - 1); } });
+
+    cur.addEventListener("click", function(){ openLightbox(gallery, idx); });
+    wrap.querySelector(".ppt-zoombtn").addEventListener("click", function(e){ e.stopPropagation(); openLightbox(gallery, idx); });
+
+    wrap.addEventListener("keydown", function(e){
+      if(e.target !== wrap) return;
+      if(e.key === "ArrowLeft"){ e.preventDefault(); go(idx - 1); }
+      else if(e.key === "ArrowRight"){ e.preventDefault(); go(idx + 1); }
+    });
+
+    var x0 = null;
+    wrap.addEventListener("touchstart", function(e){ x0 = e.touches.length === 1 ? e.touches[0].clientX : null; }, {passive:true});
+    wrap.addEventListener("touchend", function(e){
+      if(x0 === null || !e.changedTouches.length) return;
+      var dx = e.changedTouches[0].clientX - x0;
+      if(Math.abs(dx) > 40){ go(dx < 0 ? idx + 1 : idx - 1); }
+      x0 = null;
+    }, {passive:true});
+    wrap.addEventListener("touchcancel", function(){ x0 = null; }, {passive:true});
+
+    render();
+  }
+
+  document.addEventListener("DOMContentLoaded", function(){
+    var gs = document.querySelectorAll(".ppt-gallery, .pptgrid");
+    for(var i = 0; i < gs.length; i++) buildCarousel(gs[i]);
+  });
 })();
 
 </script>
@@ -2503,64 +2883,47 @@ body{font-family:"PingFang SC","Hiragino Sans GB","Microsoft YaHei",system-ui,-a
 
 
 (function(){
-  var toast = function(msg, level){
-    if(window.ClassFlow && window.ClassFlow.__toast) { window.ClassFlow.__toast(msg, level); return; }
-    /* 兜底：在导航面板状态区显示，避免干扰悬浮条自身 toast */
-    var s = document.getElementById('cfNavStatus');
-    if(s){ s.textContent = '提示：' + msg; }
+  var toast=function(msg,level){
+    if(window.ClassFlow&&window.ClassFlow.__toast){window.ClassFlow.__toast(msg,level);return;}
+    var s=document.getElementById('cfDemoStatus'); if(s) s.textContent='提示：'+msg;
   };
-  window.CFDemo.fillRoster = function(){
-    var input = document.getElementById('cfInput');
-    if(!input){
-      var dock = document.getElementById('cfToggle');
-      if(dock) dock.click();
+  window.CFDemo.toggle=function(){
+    var p=document.getElementById('cfDemoPanel'), t=document.getElementById('cfDemoToggle');
+    if(!p||!t) return;
+    var open=!p.hidden; p.hidden=open; t.setAttribute('aria-expanded',String(!open));
+  };
+  window.CFDemo.fillRoster=function(){
+    var ta=document.getElementById('cfInput');
+    if(!ta){
+      var tg=document.getElementById('cfToggle'); if(tg) tg.click();
       setTimeout(function(){
-        var rb = document.querySelector('[data-cf="roster"]');
-        if(rb) rb.click();
-        setTimeout(function(){
-          var ta = document.getElementById('cfInput');
-          if(ta){ ta.value = ROSTER_SAMPLE; var p = document.getElementById('cfParse'); if(p) p.click(); }
-        }, 120);
-      }, 120);
+        var rb=document.querySelector('[data-cf="roster"]'); if(rb) rb.click();
+        setTimeout(function(){ var t=document.getElementById('cfInput'); if(t){t.value=ROSTER_SAMPLE;var p=document.getElementById('cfParse');if(p)p.click();} },140);
+      },140);
       return;
     }
-    input.value = ROSTER_SAMPLE;
-    var parse = document.getElementById('cfParse');
-    if(parse) parse.click();
+    ta.value=ROSTER_SAMPLE; var p=document.getElementById('cfParse'); if(p) p.click();
   };
-  window.CFDemo.openDock = function(){
-    var d = document.getElementById('cfToggle');
-    if(d && document.getElementById('cfTools') && document.getElementById('cfTools').hidden) d.click();
+  window.CFDemo.openDock=function(){
+    var d=document.getElementById('cfToggle'), tools=document.getElementById('cfTools');
+    if(d&&tools&&tools.hidden) d.click();
   };
-  window.CFDemo.toggleFail = function(){
-    var on = !window.CFDemo.getFailMode();
-    window.CFDemo.setFailMode(on);
-    var b = document.getElementById('cfFailBtn');
-    if(b) b.textContent = '模拟断网：' + (on ? '开' : '关');
-    toast(on ? '已开启模拟断网：进入课堂后约 8 秒触发降级提示' : '已关闭模拟断网', on ? 'warn' : 'ok');
+  window.CFDemo.toggleFail=function(){
+    var on=!window.CFDemo.getFailMode(); window.CFDemo.setFailMode(on);
+    var b=document.getElementById('cfFailBtn'); if(b) b.textContent='模拟断网：'+(on?'开':'关');
+    toast(on?'已开启模拟断网：进入课堂后约 8 秒触发降级提示':'已关闭模拟断网',on?'warn':'ok');
   };
-  window.CFDemo.checkCode = function(code){
-    var ok = false;
-    if(window.ClassFlowCloud && window.ClassFlowCloud.checkTeacherCode) ok = window.ClassFlowCloud.checkTeacherCode(code);
-    toast('教师口令「' + code + '」校验结果：' + (ok ? '通过 ✓' : '拒绝 ✗'), ok ? 'ok' : 'warn');
+  window.CFDemo.checkCode=function(code){
+    var ok=false;
+    if(window.ClassFlowCloud&&window.ClassFlowCloud.checkTeacherCode) ok=window.ClassFlowCloud.checkTeacherCode(code);
+    toast('教师口令「'+code+'」校验结果：'+(ok?'通过 ✓':'拒绝 ✗'),ok?'ok':'warn');
   };
-  window.CFDemo.resetAll = function(){
-    try{
-      localStorage.removeItem('cf_mock_db_v1');
-      localStorage.removeItem('isad_classflow_live_identity_v1');
-      localStorage.removeItem('isad_classflow_roster_v1');
-    }catch(e){}
+  window.CFDemo.resetAll=function(){
+    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
     location.reload();
   };
-  window.addEventListener('load', function(){
-    var s = document.getElementById('cfNavStatus');
-    if(s && window.CFDemo && window.CFDemo.stats){
-      var st = window.CFDemo.stats();
-      s.textContent = 'Mock 数据统计：弹幕 ' + st.danmaku + ' 条 · 题目 ' + st.questions + ' 道 · 答卷 ' + st.answers + ' 份';
-    }
-  });
 })();
-var ROSTER_SAMPLE = "序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,\n3,2503408001,王五,图书馆学\n4,abc,赵六,档案学\n5,2503408005,孙七,数据科学\n6,2503408006,钱八,信息资源管理";
+var ROSTER_SAMPLE="序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,\n3,2503408001,王五,图书馆学\n4,abc,赵六,档案学\n5,2503408005,孙七,数据科学\n6,2503408006,钱八,信息资源管理";
 
 </script>
 </body>
