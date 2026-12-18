@@ -1,4 +1,4 @@
-/* 演示页可运行性验证：用最小 DOM 执行演示页内联的三段脚本 */
+/* 演示页可运行性验证：用最小 DOM 执行演示页内联的四段脚本 */
 var fs = require("fs");
 var path = require("path");
 var HTML = path.join(__dirname, "..", "ClassFlow-交互演示.html");
@@ -85,6 +85,11 @@ try {
   console.log("OK   触发 DOMContentLoaded 无异常");
 } catch(e){ ok = false; console.log("FAIL DOMContentLoaded 抛错: " + e.message); }
 assert("悬浮条 cfDock 已注入 body", body.children.some(function(c){ return c.id === "cfDock"; }));
+assert("学习伙伴趣味模块已加载", !!(global.ISADFun && global.ISADFun.nextTip));
+assert("学习贴士可切换", (function(){
+  var el = document.getElementById("dtText"); var before = el.textContent;
+  global.ISADFun.nextTip(); return el.textContent !== before && el.textContent.length > 0;
+})());
 assert("A3 正确口令通过", !!(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("isad-teacher-2026")));
 assert("A3 错误口令拒绝", !(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("wrong")));
 
