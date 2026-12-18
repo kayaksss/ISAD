@@ -51,3 +51,28 @@ SHA-256 实现与 Node `crypto` 标准库在 4 组向量（含中文）上逐字
 ## 5. 过程化课堂数据入仓
 
 `../data/` 目录提供名单、弹幕、题目、答卷及单次课快照的 JSON 样例与字段规范（路径、格式、字段、频率、冲突处理、隐私边界见该文件 README）。
+
+## 6. v1.2 学生中心增强实现
+
+| 文件 | 作用 |
+| --- | --- |
+| `classflow-classroom.js` | 身份入口、举手/取消、提问上墙、点名快速标记、AI 助学检索、随堂闯关、入仓补丁生成 |
+| `classflow-classroom.css` | 增强层样式与 A-/A/A+ 字号三档 |
+| `ClassFlow-交互演示.html` | 由 `build_demo.py` 内联 6 段脚本 + 6 层样式生成的单文件成果 |
+| `../data/knowledge-index.json` | 构建期从九章正文抽取的标题/小节/术语索引，供 AI 助手离线检索 |
+| `../data/sessions/ISAD-2026-12-18-演示班级.json` | v1.2 课堂数据补丁样例 |
+
+### 关键实现点
+
+- **只读复用**：通过 `ClassFlow.getRoster()` 读取名单，写回仍使用 `isad_classflow_roster_v1`，不改动 v1.1 源码。
+- **身份去重**：举手按学号在"未处理"状态下去重；提问带姓名/学号/班级，教师可置顶与标记处理。
+- **离线 AI**：`build_knowledge_index()` 抽取九章 `h1 / h3 / .term[data-def]`，`searchKnowledge()` 用 2-gram 匹配返回 Top 3 与章节链接；无网络请求。
+- **入仓补丁**：`buildPatch()` 汇总名单、考勤变更、举手、提问、测评与字段口径，生成 `data/sessions/*.json` 文本；仅下载，人工确认脱敏后提交，不自动写云端。
+
+### v1.2 实测证据
+
+```
+$ node --check classflow-classroom.js        → 通过
+$ node tests/demo-harness.js                 → 6 段脚本全 OK，新增 7 项断言 OK
+$ node tests/run-tests.js                    → 30/30 通过（A1/A2/A3 未回归）
+```
