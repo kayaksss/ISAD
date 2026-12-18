@@ -324,6 +324,150 @@ body::before,body::after{opacity:.16!important}  /* 光斑柔化，避免花哨 
 @media (max-width:900px){.hero h1{font-size:26px!important}.section-title{font-size:20px!important}.grid9{grid-template-columns:1fr!important}.feature-list{grid-template-columns:1fr!important}}
 """
 
+# 趣味化覆盖层：在原版教材骨架上叠加“学习伙伴”视觉语言，不改任何脚本逻辑
+FUN_CSS = r"""
+/* ===== 二次元学习伙伴 · 趣味化覆盖层（最后加载，不碰任何脚本逻辑） ===== */
+:root{
+  --buddy-mint:#8FAFA6; --buddy-rose:#C9968F; --buddy-gold:#BFA570;
+  --buddy-cream:#F8F3EA; --buddy-ink:#4A4B47; --buddy-line:#DED7CB;
+}
+body{font-size:18px!important;line-height:1.9}
+.topbar{padding:14px 0!important}
+.topbar .brand{font-size:18px!important}
+.topbar .brand small{font-size:14px!important}
+.topbar nav a{font-size:15.5px!important;margin-left:20px!important}
+
+/* Hero：点阵背景 + 原创学习精灵，和原版深青横幅明显区分 */
+.hero{padding:54px 0 48px!important;overflow:hidden!important}
+.hero .wrap{max-width:var(--maxw);min-height:230px}
+.hero::before{content:"";display:block!important;position:absolute;inset:0!important;
+  background-image:radial-gradient(rgba(110,135,142,.22) 1.6px,transparent 1.6px);
+  background-size:26px 26px;opacity:.55;
+  -webkit-mask-image:linear-gradient(90deg,transparent 0%,#000 38%,#000 100%);
+  mask-image:linear-gradient(90deg,transparent 0%,#000 38%,#000 100%)}
+.hero::after{content:"✦";display:block!important;position:absolute;right:6%;top:26px;
+  font-size:38px;color:rgba(191,165,112,.62);animation:buddyBlink 3.2s ease-in-out infinite}
+.hero h1{font-size:42px!important;line-height:1.35;letter-spacing:.5px}
+.hero p{font-size:18px!important;line-height:1.95;max-width:900px!important}
+.kicker{font-size:14.5px!important;padding:6px 16px!important}
+
+/* 原创学习精灵：圆脸 + 猫耳 + 小翅膀，莫兰迪低饱和配色 */
+.study-buddy{position:absolute;right:1.5%;bottom:-6px;width:200px;height:190px;border:0;background:transparent;
+  padding:0;cursor:pointer;z-index:2;animation:buddyFloat 4.5s ease-in-out infinite;transition:transform .2s}
+.study-buddy:hover{transform:scale(1.05)}
+.study-buddy:focus-visible{outline:3px solid var(--buddy-rose);outline-offset:4px;border-radius:18px}
+.study-buddy svg{width:100%;height:100%;display:block;filter:drop-shadow(0 12px 18px rgba(74,70,62,.14))}
+.buddy-spark{animation:buddyBlink 2.6s ease-in-out infinite;transform-origin:center}
+.buddy-spark.s2{animation-delay:.8s}
+.buddy-spark.s3{animation-delay:1.6s}
+@keyframes buddyFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+@keyframes buddyBlink{0%,100%{opacity:.45;transform:scale(.86)}50%{opacity:1;transform:scale(1.12)}}
+
+/* 任务路径：把“导学—内容—练习—实验”做成可扫读的学习闯关条 */
+.quest-strip{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:18px 0 4px}
+.quest-strip .qstep{display:inline-flex;align-items:center;gap:8px;background:rgba(143,175,166,.16);
+  border:1px solid rgba(143,175,166,.42);border-radius:999px;padding:8px 15px;
+  font-size:15px;font-weight:600;color:#5A7578;transition:transform .18s,background .18s}
+.quest-strip .qstep:hover{transform:translateY(-2px);background:rgba(143,175,166,.26)}
+.quest-strip .qstep b{display:inline-flex;align-items:center;justify-content:center;width:24px;height:24px;
+  border-radius:50%;background:var(--buddy-mint);color:#fff;font-size:13px}
+.quest-strip .qarrow{color:var(--buddy-gold);font-size:17px;opacity:.75}
+
+/* 学习伙伴贴士卡：可点“换一句”，也可点右上角精灵 */
+.daily-tip{display:flex;align-items:center;gap:16px;margin:14px 0 18px;padding:14px 18px;
+  background:linear-gradient(120deg,rgba(201,150,143,.12),rgba(191,165,112,.12));
+  border:1px solid rgba(201,150,143,.38);border-left:5px solid var(--buddy-rose);
+  border-radius:16px;box-shadow:0 8px 20px rgba(80,76,68,.06)}
+.daily-tip .dt-mark{width:44px;height:44px;flex:none;border-radius:14px;background:var(--buddy-cream);
+  border:1px solid rgba(191,165,112,.45);display:flex;align-items:center;justify-content:center;
+  color:var(--buddy-gold);font-size:22px}
+.daily-tip .dt-body{flex:1;min-width:0}
+.daily-tip .dt-label{font-size:13.5px;letter-spacing:1px;color:#8A6F4E;font-weight:700}
+.daily-tip p{margin:3px 0 0;font-size:16px;line-height:1.7;color:var(--buddy-ink)}
+.daily-tip button{flex:none;border:1px solid var(--buddy-rose);background:var(--card);color:#8A655F;
+  border-radius:999px;padding:8px 16px;font-size:14px;font-weight:700;cursor:pointer;font-family:inherit;
+  transition:transform .16s,background .16s}
+.daily-tip button:hover{transform:translateY(-2px);background:#F7EEEB}
+.daily-tip button:focus-visible{outline:3px solid var(--buddy-rose);outline-offset:2px}
+
+/* 通用标题与正文再放大 */
+.section-title{font-size:28px!important;margin:46px 0 18px!important;padding-left:16px!important;border-left-width:6px!important}
+.section-title::before{font-size:.9em!important;margin-right:10px}
+.note{font-size:16.5px!important;padding:16px 20px!important}
+.progress-shell{height:20px!important}
+.progress-txt{font-size:16px!important}
+
+/* 知识图谱：莫兰迪重配色 + 图内文字放大，仍保留原 SVG 结构与跳转 */
+.kg-wrap{max-width:1180px!important;background:var(--card)!important;border-color:var(--buddy-line)!important;
+  border-radius:20px!important;padding:14px!important;box-shadow:0 10px 26px rgba(80,76,68,.06)!important}
+.kg-wrap svg rect[fill="#EAF3F7"]{fill:#EEF3F1!important;stroke:#8FAFA6!important}
+.kg-wrap svg rect[fill="#E7F4F0"]{fill:#E8F0EA!important;stroke:#7E9A80!important}
+.kg-wrap svg rect[fill="#FFF6E5"]{fill:#F6EFDF!important;stroke:#BFA570!important}
+.kg-wrap svg rect[fill="#F4F8FA"]{fill:#F6F3EC!important;stroke:#DED7CB!important}
+.kg-wrap svg rect[fill="#FFFFFF"]{fill:#FCFAF7!important;stroke:#DED7CB!important}
+.kg-wrap svg [fill="#0F6E8C"]{fill:#6E878E!important}
+.kg-wrap svg [fill="#0B4A5E"]{fill:#4A4B47!important}
+.kg-wrap svg [fill="#3FA796"]{fill:#7E9A80!important}
+.kg-wrap svg [fill="#1F6B5C"]{fill:#5A7A5D!important}
+.kg-wrap svg [stroke="#0F6E8C"]{stroke:#6E878E!important}
+.kg-wrap svg [stroke="#3FA796"]{stroke:#7E9A80!important}
+.kg-wrap svg [stroke="#E0A82E"]{stroke:#BFA570!important}
+.kg-wrap svg marker path{fill:#6E878E!important}
+.kg-wrap svg text[font-size="10.5"]{font-size:13px!important}
+.kg-wrap svg text[font-size="11"]{font-size:13.5px!important}
+.kg-wrap svg text[font-size="11.5"]{font-size:14px!important}
+.kg-wrap svg text[font-size="12"]{font-size:14.5px!important}
+.kg-wrap svg text[font-size="13"]{font-size:15px!important}
+.kg-wrap svg text[font-size="14"]{font-size:17px!important}
+.kg-wrap svg g[font-size="13"]{font-size:15px!important}
+.kg-wrap svg g[font-size="11.5"]{font-size:14px!important}
+.kg-wrap svg g[font-size="11"]{font-size:13.5px!important}
+
+/* 九章卡片：每章一枚薄荷/豆沙/燕麦徽章，hover 轻微倾斜但不吵 */
+.grid9{gap:18px}
+.ch-card{--chip:var(--buddy-mint);padding:22px 22px 24px!important;border-radius:22px!important;
+  background:linear-gradient(160deg,#FCFAF7,#F5F1EA)!important}
+.ch-card:nth-child(3n+2){--chip:var(--buddy-rose)}
+.ch-card:nth-child(3n){--chip:var(--buddy-gold)}
+.ch-card::before{background:linear-gradient(90deg,var(--chip),#E4DCCD)!important;transform:scaleX(1)!important;opacity:.9}
+.ch-card:hover{transform:translateY(-6px) rotate(-.5deg)!important;border-color:var(--chip)!important}
+.ch-card .no{font-size:15px!important;color:var(--chip)!important}
+.ch-card h3{font-size:20px!important;margin:10px 0 12px!important;line-height:1.5}
+.ch-card p{font-size:16px!important;line-height:1.75;color:#6C6A63!important}
+.ch-card.ready::after{font-size:12.5px!important;padding:4px 10px!important;
+  background:linear-gradient(135deg,var(--chip),#A7BDB7)!important}
+.feature-list{gap:16px}
+.feature{font-size:17px!important;padding:20px 22px!important;border-radius:18px!important;line-height:1.85}
+.feature b{font-size:18px!important;line-height:1.6}
+
+/* ClassFlow 工具层字号同步放大 */
+.cf-dock{font-size:16px}
+.cf-toggle{font-size:16px!important;padding:12px 19px!important}
+.cf-tools{font-size:15px!important}
+.cf-tool{font-size:15px!important}
+.cf-modal-title{font-size:20px!important}
+.cf-modal-body{font-size:16px!important}
+.cf-field>span{font-size:16px!important}
+.cf-btn{font-size:15px!important;padding:10px 17px!important}
+.cf-toast{font-size:15px!important}
+.cf-demo-panel{font-size:15px!important}
+.cf-demo-btns button{font-size:14px!important}
+
+@media (max-width:1000px){
+  .study-buddy{width:150px;height:145px;right:0;bottom:-4px;opacity:.9}
+  .hero h1{font-size:34px!important}
+}
+@media (max-width:760px){
+  .hero .wrap{min-height:0}
+  .study-buddy{display:none}
+  .hero::after{right:14px;top:14px;font-size:26px}
+  .hero h1{font-size:29px!important}
+  .section-title{font-size:23px!important}
+  .daily-tip{align-items:flex-start}
+  .daily-tip .dt-mark{display:none}
+}
+"""
+
 DEMO_JS = r"""
 (function(){
   var toast=function(msg,level){
@@ -369,12 +513,97 @@ DEMO_JS = r"""
 var ROSTER_SAMPLE="序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,\n3,2503408001,王五,图书馆学\n4,abc,赵六,档案学\n5,2503408005,孙七,数据科学\n6,2503408006,钱八,信息资源管理";
 """
 
+FUN_JS = r"""
+(function(){
+  var tips = [
+    "把「需求 ID」当成通关钥匙：从第 3 章一路串到第 9 章，测试用例就有据可依。",
+    "看知识图谱时先抓住一条主线：规划 → 需求 → 设计 → 实施，九章就不散了。",
+    "术语浮窗不是装饰：悬停读懂一个概念，再回到上下文，记忆会更牢。",
+    "实验别只交结果：失败记录、版本变化和现场追问，才是抗 AI 代做的证据。",
+    "三套项目包任选一套贯穿全学期，前章交接物就是后章输入。",
+    "每天只推进 1 张章卡，17 周也能把整本教材稳稳走完。"
+  ];
+
+  var BUDDY_SVG = '<button type="button" class="study-buddy" id="studyBuddy" aria-label="学习伙伴：点击获取学习提示" title="点我，给你一句学习提示">' +
+    '<svg viewBox="0 0 200 190" aria-hidden="true">' +
+    '<ellipse cx="100" cy="173" rx="52" ry="8" fill="rgba(74,75,71,.12)"/>' +
+    '<path d="M42 118 C18 106 12 130 30 142 C40 149 52 140 56 130 Z" fill="#DCE8E4" stroke="#8FAFA6" stroke-width="2"/>' +
+    '<path d="M158 118 C182 106 188 130 170 142 C160 149 148 140 144 130 Z" fill="#DCE8E4" stroke="#8FAFA6" stroke-width="2"/>' +
+    '<path d="M64 92 L54 58 L82 76 Z" fill="#C9968F" stroke="#B07F79" stroke-width="2" stroke-linejoin="round"/>' +
+    '<path d="M136 92 L146 58 L118 76 Z" fill="#C9968F" stroke="#B07F79" stroke-width="2" stroke-linejoin="round"/>' +
+    '<ellipse cx="100" cy="120" rx="46" ry="44" fill="#F8F3EA" stroke="#DED7CB" stroke-width="2"/>' +
+    '<circle cx="100" cy="92" r="40" fill="#FDFAF6" stroke="#DED7CB" stroke-width="2"/>' +
+    '<path d="M88 88 q6 -7 12 0" fill="none" stroke="#4A4B47" stroke-width="3" stroke-linecap="round"/>' +
+    '<path d="M112 88 q6 -7 12 0" fill="none" stroke="#4A4B47" stroke-width="3" stroke-linecap="round"/>' +
+    '<ellipse cx="78" cy="103" rx="8" ry="4" fill="#C9968F" opacity=".45"/>' +
+    '<ellipse cx="122" cy="103" rx="8" ry="4" fill="#C9968F" opacity=".45"/>' +
+    '<path d="M94 105 q6 7 12 0" fill="none" stroke="#8A6F4E" stroke-width="2.5" stroke-linecap="round"/>' +
+    '<path d="M100 66 l3 6 6 3 -6 3 -3 6 -3 -6 -6 -3 6 -3 z" fill="#BFA570"/>' +
+    '<g class="buddy-spark"><path d="M28 48 l3 7 7 3 -7 3 -3 7 -3 -7 -7 -3 7 -3 z" fill="#BFA570"/></g>' +
+    '<g class="buddy-spark s2"><path d="M170 72 l2.5 6 6 2.5 -6 2.5 -2.5 6 -2.5 -6 -6 -2.5 6 -2.5 z" fill="#8FAFA6"/></g>' +
+    '<g class="buddy-spark s3"><circle cx="155" cy="38" r="3" fill="#C9968F"/></g>' +
+    '</svg></button>';
+
+  var QUEST_HTML = '<div class="quest-strip" id="questStrip">' +
+    '<span class="qstep"><b>1</b>导学 · 案例导入</span><span class="qarrow">›</span>' +
+    '<span class="qstep"><b>2</b>内容 · 方法推导</span><span class="qarrow">›</span>' +
+    '<span class="qstep"><b>3</b>练习 · 即时巩固</span><span class="qarrow">›</span>' +
+    '<span class="qstep"><b>4</b>实验 · 证据留痕</span>' +
+    '</div>';
+
+  var TIP_HTML = '<section class="daily-tip" id="dailyTip">' +
+    '<div class="dt-mark">✦</div>' +
+    '<div class="dt-body"><div class="dt-label">学习伙伴悄悄说</div><p id="dtText">' + tips[0] + '</p></div>' +
+    '<button type="button" id="dtNext">换一句</button>' +
+    '</section>';
+
+  function init(){
+    var hero = document.querySelector('.hero .wrap');
+    if(hero && !document.getElementById('studyBuddy')) hero.insertAdjacentHTML('beforeend', BUDDY_SVG);
+
+    var firstNote = document.querySelector('main > .note');
+    if(firstNote && !document.getElementById('questStrip')){
+      firstNote.insertAdjacentHTML('beforebegin', QUEST_HTML + TIP_HTML);
+    }
+
+    var svg = document.querySelector('main svg[role="img"]');
+    if(svg && svg.parentElement) svg.parentElement.classList.add('kg-wrap');
+
+    var idx = 0;
+    function nextTip(){
+      var el = document.getElementById('dtText');
+      if(!el) return;
+      idx = (idx + 1) % tips.length;
+      el.textContent = tips[idx];
+    }
+    window.ISADFun = { nextTip: nextTip, tips: tips };
+
+    var btn = document.getElementById('dtNext');
+    if(btn) btn.addEventListener('click', nextTip);
+    var buddy = document.getElementById('studyBuddy');
+    if(buddy) buddy.addEventListener('click', function(){
+      nextTip();
+      var el = document.getElementById('dtText');
+      if(el && window.ClassFlow && window.ClassFlow.__toast){
+        window.ClassFlow.__toast('学习伙伴：' + el.textContent);
+      }
+    });
+  }
+
+  if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+"""
+
 html = """<!doctype html>
 <html lang="zh-CN">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>《信息系统分析与设计》数字教材 · ClassFlow 交互演示</title>
+<style>
+%s
+</style>
 <style>
 %s
 </style>
@@ -405,9 +634,9 @@ html = """<!doctype html>
 </script>
 </body>
 </html>
-""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS,
+""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS,
        real_body, DEMO_HTML,
-       MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS)
+       MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS)
 
 out = os.path.join(HERE, "ClassFlow-交互演示.html")
 with io.open(out, "w", encoding="utf-8") as f:
