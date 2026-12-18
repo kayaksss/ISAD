@@ -1,0 +1,14 @@
+/* ===========================================================
+   ClassFlow 改进版 · A1 名单校验高亮增量样式
+   用法：在原 style.css 之后引入本文件即可，不改动原样式。
+   =========================================================== */
+.cf-validate-summary{
+  margin:8px 0;padding:8px 10px;border-radius:6px;font-size:13px;line-height:1.6;
+  background:#fff7e6;border:1px solid #ffd591;color:#874d00;
+}
+.cf-preview-table tr.cf-row-invalid{background:#fff1f0;}
+.cf-preview-table tr.cf-row-warn{background:#fffbe6;}
+.cf-preview-table td.cf-issue{font-size:12px;line-height:1.5;min-width:180px;white-space:normal;}
+.cf-issue-error{color:#cf1322;}
+.cf-issue-warn{color:#ad6800;}
+.cf-issue-ok{color:#389e0d;}
