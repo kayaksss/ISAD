@@ -1,13 +1,16 @@
-提取脚本段数: 3 | 各段长度: 4961,13534,61205
+提取脚本段数: 4 | 各段长度: 4131,13233,13534,64996
   脚本段0 执行 OK
   脚本段1 执行 OK
   脚本段2 执行 OK
+  脚本段3 执行 OK
 OK   WorkBuddyCloud mock 已注册
 OK   ClassFlowCloud 已加载
 OK   ClassFlow 已加载
 OK   DOMContentLoaded 监听器已注册
 OK   触发 DOMContentLoaded 无异常
 OK   悬浮条 cfDock 已注入 body
+OK   学习伙伴趣味模块已加载
+OK   学习贴士可切换
 OK   A3 正确口令通过
 OK   A3 错误口令拒绝
   mock client database 接口: OK
