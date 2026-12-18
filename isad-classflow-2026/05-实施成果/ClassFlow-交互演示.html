@@ -852,6 +852,205 @@ body{font-size:18px!important;line-height:1.9}
 }
 
 </style>
+<style>
+/* ===========================================================
+   ClassFlow v1.2 · 学生中心课堂增强层
+   身份入口 / 举手 / 高能提问 / AI 助学 / 随堂闯关 / 数据入仓
+   只追加样式，不修改教材与 ClassFlow 原有脚本
+   =========================================================== */
+
+/* ---------- 身份入口 ---------- */
+.isd-auth{position:fixed;inset:0;z-index:9990;display:flex;align-items:center;justify-content:center;
+  padding:20px;background:rgba(74,75,71,.46);backdrop-filter:blur(6px)}
+.isd-auth[hidden]{display:none!important}
+.isd-auth-card{width:min(760px,100%);max-height:92vh;overflow:auto;background:var(--card,#FCFAF7);
+  border:1px solid var(--line,#E0DAD0);border-radius:26px;box-shadow:0 30px 80px rgba(74,70,62,.32);
+  padding:28px 30px 26px;font-family:inherit}
+.isd-auth-kicker{display:inline-block;font-size:13px;letter-spacing:2px;color:#8A6F4E;
+  background:rgba(191,165,112,.18);border:1px solid rgba(191,165,112,.45);border-radius:999px;padding:5px 14px}
+.isd-auth-card h2{font-size:30px;color:var(--dark,#4A4B47);margin:14px 0 6px;line-height:1.4}
+.isd-auth-card>p{font-size:16px;color:#6C6A63;margin:0 0 18px;line-height:1.8}
+.isd-roles{display:grid;grid-template-columns:1fr 1fr;gap:14px;margin-bottom:18px}
+.isd-role{border:2px solid var(--line,#E0DAD0);border-radius:18px;background:var(--light,#F1EEE8);
+  padding:16px 18px;text-align:left;cursor:pointer;transition:transform .18s,border-color .18s,background .18s;
+  font-family:inherit;color:var(--ink,#4E4C47)}
+.isd-role:hover{transform:translateY(-3px);border-color:var(--teal,#6E878E)}
+.isd-role.on{border-color:var(--teal,#6E878E);background:rgba(110,135,142,.14)}
+.isd-role b{display:block;font-size:19px;margin-bottom:5px;color:var(--dark,#4A4B47)}
+.isd-role span{font-size:14px;line-height:1.6;color:#6C6A63}
+.isd-auth-fields{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;margin-bottom:16px}
+.isd-auth-fields label,.isd-auth-wide{display:block;font-size:14px;font-weight:700;color:#5A7578}
+.isd-auth-fields input,.isd-auth-fields select,.isd-auth-wide input{width:100%;margin-top:6px;
+  border:1px solid var(--line,#E0DAD0);border-radius:10px;padding:10px 12px;font:inherit;font-size:15px;
+  background:var(--card,#FCFAF7);color:var(--ink,#4E4C47)}
+.isd-auth-actions{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-top:14px}
+.isd-auth-actions button{border:0;border-radius:12px;padding:11px 22px;font:inherit;font-size:16px;font-weight:700;
+  cursor:pointer;background:var(--teal,#6E878E);color:#fff;transition:transform .16s,filter .16s}
+.isd-auth-actions button:hover{transform:translateY(-2px);filter:brightness(1.06)}
+.isd-auth-actions button.ghost{background:transparent;color:#5A7578;border:1px solid var(--line,#E0DAD0)}
+.isd-auth-note{margin:12px 0 0;font-size:13.5px;line-height:1.7;color:#7A6738;
+  background:rgba(191,165,112,.14);border-left:4px solid var(--gold,#BFA570);border-radius:10px;padding:10px 14px}
+
+/* ---------- 顶栏身份与字号 ---------- */
+.isd-topbar-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.isd-chip{background:rgba(255,255,255,.18);border:1px solid rgba(255,255,255,.38);color:#fff;
+  border-radius:999px;padding:5px 12px;font-size:13px;font-weight:700;white-space:nowrap;cursor:pointer}
+.isd-chip.teacher{background:rgba(191,165,112,.32)}
+.isd-font{display:inline-flex;align-items:center;gap:2px;background:rgba(255,255,255,.14);
+  border-radius:999px;padding:3px}
+.isd-font button{border:0;background:transparent;color:#fff;font-size:13px;font-weight:700;
+  width:28px;height:28px;border-radius:50%;cursor:pointer;font-family:inherit}
+.isd-font button.on{background:#fff;color:#5A7578}
+
+/* ---------- 左下学习工具坞 ---------- */
+.isd-dock{position:fixed;left:18px;bottom:18px;z-index:9350;display:flex;flex-direction:column;
+  align-items:flex-start;gap:8px;font-family:inherit}
+.isd-dock-main{border:0;border-radius:999px;padding:12px 18px;background:linear-gradient(135deg,#8FAFA6,#C9968F);
+  color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 12px 28px rgba(80,76,68,.24);
+  transition:transform .18s,box-shadow .18s}
+.isd-dock-main:hover{transform:translateY(-2px);box-shadow:0 16px 32px rgba(80,76,68,.3)}
+.isd-dock-items{display:flex;flex-direction:column;gap:6px;background:var(--card,#FCFAF7);
+  border:1px solid var(--line,#E0DAD0);border-radius:18px;padding:8px;box-shadow:0 12px 30px rgba(74,70,62,.18)}
+.isd-dock-items[hidden]{display:none!important}
+.isd-dock-btn{display:flex;align-items:center;gap:9px;border:0;background:transparent;border-radius:12px;
+  padding:9px 13px;min-width:132px;text-align:left;font:inherit;font-size:14.5px;font-weight:600;
+  color:var(--dark,#4A4B47);cursor:pointer;transition:background .15s,transform .15s}
+.isd-dock-btn:hover{background:var(--light,#F1EEE8);transform:translateX(3px)}
+.isd-dock-btn i{font-style:normal;display:inline-flex;align-items:center;justify-content:center;
+  width:24px;height:24px;border-radius:8px;background:rgba(143,175,166,.2);color:#5A7578;font-size:13px}
+.isd-dock-btn.alert i{background:rgba(201,150,143,.24);color:#8A655F}
+
+/* ---------- 通用浮层 ---------- */
+.isd-panel{position:fixed;left:18px;bottom:78px;width:min(390px,calc(100vw - 36px));max-height:76vh;
+  display:flex;flex-direction:column;background:var(--card,#FCFAF7);border:1px solid var(--line,#E0DAD0);
+  border-radius:20px;box-shadow:0 20px 54px rgba(74,70,62,.26);z-index:9360;overflow:hidden;font-family:inherit}
+.isd-panel[hidden]{display:none!important}
+.isd-panel.wide{width:min(720px,calc(100vw - 36px))}
+.isd-head{display:flex;align-items:center;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#6E878E,#93ACA9);
+  color:#fff;flex:none}
+.isd-head b{font-size:17px;flex:1}
+.isd-head button{border:0;background:rgba(255,255,255,.2);color:#fff;width:28px;height:28px;
+  border-radius:50%;font-size:18px;line-height:1;cursor:pointer}
+.isd-body{padding:16px 18px;overflow:auto;font-size:15px;line-height:1.75}
+
+/* ---------- AI 助学 ---------- */
+.isd-ai-log{flex:1;min-height:180px;max-height:46vh;overflow:auto;background:var(--light,#F1EEE8);
+  border-radius:14px;padding:12px;margin-bottom:10px}
+.isd-msg{margin:0 0 10px;padding:10px 12px;border-radius:12px;font-size:14.5px;line-height:1.7;
+  background:var(--card,#FCFAF7);border:1px solid var(--line,#E0DAD0)}
+.isd-msg.me{background:rgba(110,135,142,.16);border-color:rgba(110,135,142,.35)}
+.isd-msg.ai{background:rgba(201,150,143,.12);border-color:rgba(201,150,143,.35)}
+.isd-msg .who{display:block;font-size:12px;font-weight:700;color:#8A6F4E;margin-bottom:3px}
+.isd-msg a{color:#5A7578;font-weight:700}
+.isd-ai-quick{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:10px}
+.isd-ai-quick button{border:1px solid var(--line,#E0DAD0);background:var(--card,#FCFAF7);color:#5A7578;
+  border-radius:999px;padding:5px 11px;font:inherit;font-size:12.5px;cursor:pointer}
+.isd-ai-quick button:hover{border-color:var(--teal,#6E878E)}
+.isd-ai-input{display:flex;gap:8px}
+.isd-ai-input input{flex:1;min-width:0;border:1px solid var(--line,#E0DAD0);border-radius:10px;
+  padding:9px 11px;font:inherit;font-size:14.5px;background:var(--card,#FCFAF7);color:var(--ink,#4E4C47)}
+.isd-ai-input button{border:0;border-radius:10px;background:var(--teal,#6E878E);color:#fff;
+  padding:0 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.isd-ai-foot{font-size:12px;color:#7A6738;margin:8px 0 0}
+
+/* ---------- 学习地图 / 目录 ---------- */
+.isd-map-stage{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:14px}
+.isd-map-col{background:var(--light,#F1EEE8);border:1px solid var(--line,#E0DAD0);border-radius:14px;padding:10px}
+.isd-map-col h4{margin:0 0 8px;font-size:14.5px;color:#5A7578}
+.isd-map-col a{display:block;font-size:13.5px;color:var(--ink,#4E4C47);padding:5px 6px;border-radius:8px;
+  text-decoration:none;line-height:1.5}
+.isd-map-col a:hover{background:rgba(143,175,166,.2)}
+.isd-map-col small{display:block;font-size:11.5px;color:#87827A}
+.isd-map-key{margin:0 0 10px;padding:10px 12px;border-left:4px solid var(--gold,#BFA570);
+  background:rgba(191,165,112,.12);border-radius:10px;font-size:13.5px;color:#7A6738}
+
+/* ---------- 随堂闯关 ---------- */
+.isd-quiz-q{font-size:16px;font-weight:700;color:var(--dark,#4A4B47);margin:4px 0 12px;line-height:1.6}
+.isd-quiz-opt{display:block;width:100%;text-align:left;margin:7px 0;padding:10px 12px;border:1px solid var(--line,#E0DAD0);
+  border-radius:11px;background:var(--card,#FCFAF7);font:inherit;font-size:14.5px;color:var(--ink,#4E4C47);cursor:pointer;
+  transition:border-color .15s,background .15s}
+.isd-quiz-opt:hover{border-color:var(--teal,#6E878E)}
+.isd-quiz-opt.right{border-color:#7E9A80;background:rgba(126,154,128,.18)}
+.isd-quiz-opt.wrong{border-color:#B47970;background:rgba(180,121,112,.16)}
+.isd-quiz-exp{font-size:13.5px;line-height:1.7;color:#5A7578;background:var(--light,#F1EEE8);
+  border-radius:10px;padding:10px 12px;margin-top:10px}
+.isd-quiz-score{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}
+.isd-quiz-score span{background:rgba(143,175,166,.18);border:1px solid rgba(143,175,166,.4);
+  border-radius:999px;padding:5px 12px;font-size:13px;color:#5A7578;font-weight:700}
+
+/* ---------- 举手与提问 ---------- */
+.isd-list{display:flex;flex-direction:column;gap:8px}
+.isd-item{display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line,#E0DAD0);
+  border-radius:12px;background:var(--card,#FCFAF7);font-size:14px}
+.isd-item .who{font-weight:700;color:#5A7578;white-space:nowrap}
+.isd-item .txt{flex:1;min-width:0;word-break:break-word}
+.isd-item .time{font-size:11.5px;color:#87827A;white-space:nowrap}
+.isd-item.done{opacity:.58}
+.isd-item button{border:1px solid var(--line,#E0DAD0);background:var(--light,#F1EEE8);color:#5A7578;
+  border-radius:8px;padding:4px 10px;font:inherit;font-size:12px;cursor:pointer}
+.isd-empty{text-align:center;color:#87827A;padding:22px 8px;font-size:14px}
+.isd-ask-form{display:flex;flex-direction:column;gap:8px;margin-bottom:12px}
+.isd-ask-form textarea{width:100%;min-height:84px;resize:vertical;border:1px solid var(--line,#E0DAD0);
+  border-radius:10px;padding:9px 11px;font:inherit;font-size:14.5px;background:var(--card,#FCFAF7);color:var(--ink,#4E4C47)}
+.isd-ask-form button{align-self:flex-end;border:0;border-radius:10px;background:var(--teal,#6E878E);
+  color:#fff;padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+
+/* 高能提问墙：借鉴直播弹幕的上墙感，但不遮挡正文 */
+.isd-qwall{display:flex;flex-direction:column;gap:10px}
+.isd-hot{position:relative;border:1px solid rgba(201,150,143,.55);border-left:5px solid #C9968F;
+  border-radius:14px;padding:12px 14px;background:linear-gradient(120deg,rgba(201,150,143,.13),rgba(191,165,112,.10));
+  animation:isdHotIn .3s ease-out}
+.isd-hot.pinned{border-color:rgba(191,165,112,.8);box-shadow:0 0 0 2px rgba(191,165,112,.22)}
+.isd-hot .badge{display:inline-block;background:#C9968F;color:#fff;border-radius:999px;padding:2px 9px;
+  font-size:11px;font-weight:700;margin-right:8px}
+.isd-hot .meta{font-size:12.5px;color:#8A655F;font-weight:700}
+.isd-hot p{margin:7px 0 8px;font-size:15px;line-height:1.7}
+.isd-hot .acts{display:flex;gap:6px;flex-wrap:wrap}
+@keyframes isdHotIn{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:translateY(0)}}
+
+/* 考勤快速操作 */
+.isd-att{display:flex;flex-direction:column;gap:6px}
+.isd-att-row{display:flex;align-items:center;gap:8px;padding:8px 10px;border:1px solid var(--line,#E0DAD0);
+  border-radius:10px;font-size:14px;background:var(--card,#FCFAF7)}
+.isd-att-row .nm{flex:1;font-weight:700;color:#5A7578;cursor:pointer}
+.isd-att-row .sid{font-size:12px;color:#87827A}
+.isd-att-row button{border:1px solid var(--line,#E0DAD0);background:var(--light,#F1EEE8);color:#5A7578;
+  border-radius:8px;padding:4px 9px;font:inherit;font-size:12px;cursor:pointer}
+.isd-att-row button.on{background:var(--teal,#6E878E);color:#fff;border-color:var(--teal,#6E878E)}
+.isd-att-row button.leave.on{background:#BFA570;border-color:#BFA570}
+.isd-att-row button.absent.on{background:#B47970;border-color:#B47970}
+
+/* 入仓补丁 */
+.isd-patch pre{background:#4E4C47;color:#F3EFE8;border-radius:12px;padding:12px;max-height:280px;overflow:auto;
+  font-size:12px;line-height:1.6;white-space:pre-wrap;word-break:break-all}
+.isd-patch .acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}
+.isd-patch button{border:1px solid var(--line,#E0DAD0);background:var(--light,#F1EEE8);color:#5A7578;
+  border-radius:10px;padding:8px 14px;font:inherit;font-size:13.5px;font-weight:700;cursor:pointer}
+
+/* 字号三档：A- / A / A+ 通过 --isd-fs 缩放，保持重点层级不变 */
+:root{--isd-fs:1}
+body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
+.hero h1{font-size:calc(42px * var(--isd-fs))!important}
+.hero p{font-size:calc(18px * var(--isd-fs))!important}
+.section-title{font-size:calc(28px * var(--isd-fs))!important}
+.ch-card h3{font-size:calc(20px * var(--isd-fs))!important}
+.ch-card p{font-size:calc(16px * var(--isd-fs))!important}
+.feature{font-size:calc(17px * var(--isd-fs))!important}
+.note{font-size:calc(16.5px * var(--isd-fs))!important}
+.cf-modal-body{font-size:calc(16px * var(--isd-fs))!important}
+
+@media (max-width:760px){
+  .isd-auth-fields{grid-template-columns:1fr}
+  .isd-roles{grid-template-columns:1fr}
+  .isd-map-stage{grid-template-columns:1fr 1fr}
+  .isd-dock{left:10px;bottom:10px}
+  .isd-panel{left:10px;bottom:72px;width:calc(100vw - 20px)}
+  .isd-panel.wide{width:calc(100vw - 20px)}
+  .isd-topbar-tools{display:none}
+}
+@media print{.isd-auth,.isd-dock,.isd-panel,.isd-chip,.isd-font{display:none!important}}
+
+</style>
 </head>
 <body>
 
@@ -3147,6 +3346,572 @@ var ROSTER_SAMPLE="序号,学号,姓名,专业\n1,2503408001,张三,信息资源
   }
 
   if(document.readyState === 'loading') document.addEventListener('DOMContentLoaded', init);
+  else init();
+})();
+
+</script>
+<script>
+window.ISAD_KNOWLEDGE_INDEX = [{"no": 1, "title": "第1章 信息系统与智能体概述", "summary": "本章要点：智能体四能力、感知—决策—行动、平台选型", "sections": ["智能体四能力", "感知—决策—行动", "平台选型"], "terms": [], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch01.html"}, {"no": 2, "title": "第 2 章 信息系统规划与可行性分析", "summary": "在动手之前，先学会像系统分析师一样规划与立项。本章把\"为什么要建、为谁建、能不能建\"想清楚，并用智能体项目的视角重写规划与可行性分析。", "sections": ["案例导入 · 充电桩规划多智能体系统", "第3章《信息系统建设概论》", "课程思政 · 价值引领", "理论基石 · 信息系统分析与设计", "2.1 系统生命周期：规划是第一站", "2.2 系统规划与立项说明", "2.3 可行性分析四维度", "2.4 智能体项目的特殊考量", "2.5 课程主线：为何用智能体重构 ISAD", "2.6 立项与可行性：对齐软考高项", "第4章《信息系统规划》", "上机实验 · 撰写立项与可行性分析", "实验任务书（平台无关版）", "分步操作 · 为你的智能体撰写立项与可行性分析"], "terms": [{"word": "信息系统生命周期（SDLC）", "def": "信息系统生命周期（SDLC）：系统从规划、分析、设计、实施到运行维护的全过程。"}, {"word": "立项书", "def": "立项书：说明项目背景、目标、范围、可行性与预算的正式文档，是规划阶段的核心产出。"}, {"word": "范围蔓延（scope creep）", "def": "范围蔓延（Scope Creep）：项目范围在过程中无控制地扩大，导致成本超支、进度失控。"}, {"word": "最小可行智能体（MVP）", "def": "最小可行产品（MVP）：具备核心功能、可最快验证假设的最小版本，用于低成本试错。"}], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch02.html"}, {"no": 3, "title": "第 3 章 系统需求分析", "summary": "把模糊的业务期望，转化为清晰、可验证的智能体需求规格。本章学会\"以用户为中心\"地获取需求，并用提示词把需求直接变成可运行的规格。", "sections": ["案例导入 · 申通地铁热线工单处置", "课程思政 · 价值引领", "理论基石 · 信息系统分析与设计", "3.1 需求获取常用方法", "3.2 功能需求 vs 非功能需求", "3.3 对话式需求：提示词即规格", "3.4 知识库赋能：需求探索提示词", "3.5 经典方法回归：用例图与需求跟踪矩阵（RTM）", "上机实验 · 把需求转化为角色与提示词", "实验任务书（平台无关版）", "分步操作 · 把需求转化为角色与提示词", "️ 名校对标进阶实验（选做 1–2 项，含操作要点与范例）", "案例分析 · 猎聘 AI 求职伙伴", "本章小结"], "terms": [{"word": "数据流图 DFD", "def": "数据流图（DFD）：自顶向下分层刻画数据在系统中流动与加工关系的图形工具。"}, {"word": "系统提示词", "def": "系统提示词：开发者编写的全局角色与规则，稳定影响所有对话，是需求规格的一种实现载体。"}], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch03.html"}, {"no": 4, "title": "第 4 章 系统总体设计与智能体架构", "summary": "好的设计让系统模块化、易维护；智能体架构亦然。本章把需求落成智能体总体架构，理解插件/工作流/对话流/卡片的职责与选型。", "sections": ["案例导入 · 中兴 AIOS 企业级智能体平台", "课程思政 · 价值引领", "理论基石 · 信息系统分析与设计", "4.1 总体设计原则", "第9章《系统设计概述》", "4.2 智能体架构组成", "第8章《领域对象建模》", "4.3 四种扩展能力怎么选", "4.4 知识库赋能：防御性设计", "第14章《数据层设计》", "4.5–4.6 插件与编排详解", "第13章《面向服务设计》", "4.7 架构建模回归：组件图、时序图与 MCP 接口契约", "第12章《面向对象设计》"], "terms": [{"word": "高内聚低耦合", "def": "模块内部职责紧密相关（高内聚），模块之间依赖尽量少（低耦合），是提升可维护性与可扩展性的核心设计原则。"}, {"word": "架构", "def": "系统的顶层结构蓝图，描述组件划分、职责与交互关系；本章以智能体系统总体架构为例。"}, {"word": "API 网关", "def": "统一接收外部请求并路由到内部服务/插件的入口层，负责认证、限流与协议转换。"}, {"word": "设计模式", "def": "针对反复出现设计问题的可复用方案，如分层、适配器、策略模式等。"}, {"word": "模块", "def": "可独立设计、测试与替换的系统组成单元，是总体设计的基本构件。"}], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch04.html"}, {"no": 5, "title": "第5章 知识库设计与提示词工程", "summary": "本章要点：提示词组成、RAG 原理、知识库配置", "sections": ["提示词组成", "RAG 原理", "知识库配置", "上下文工程"], "terms": [], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch05.html"}, {"no": 6, "title": "第6章 智能体记忆与多模态设计", "summary": "本章要点：记忆三工具、记忆 vs 知识、多模态能力", "sections": ["记忆三工具", "记忆 vs 知识", "多模态能力"], "terms": [], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch06.html"}, {"no": 7, "title": "第7章 复杂工作流与多智能体系统", "summary": "本章要点：进阶节点、嵌套编排、多 Agent 协作", "sections": ["进阶节点", "嵌套编排", "多 Agent 协作"], "terms": [], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch07.html"}, {"no": 8, "title": "第 8 章 低代码应用开发与 AI 编程", "summary": "从\"对话伙伴\"到\"产品形态\"：辨析智能体与低代码应用的边界，掌握\"描述即开发\"的 AI 编程模式、选型与成本决策、项目包产品化与 AI 编程的工程纪律。", "sections": ["案例导入 · AI 软件工厂 SDD 实践", "课程思政 · 价值引领", "理论基石 · 信息系统分析与设计", "8.1 智能体 vs 低代码应用", "8.2 AI 编程模式：描述即开发", "8.3 低代码应用实战要点", "8.3.1 选型与成本决策表", "8.4 项目包产品化：把 MVP 升级为可交付应用", "8.5 AI 编程的工程纪律", "上机实验 · 升级为低代码应用 / AI 编程", "实验任务书（平台无关版）", "分步操作 · 把智能体升级为低代码应用 / AI 编程", "️ 名校对标进阶实验（选做，含操作要点与范例）", "案例分析 · 京点点 Oxygen Vision"], "terms": [{"word": "低代码", "def": "以可视化拖拽与配置为主、少量代码为辅的应用开发方式，降低搭建业务系统的门槛。"}, {"word": "事件绑定", "def": "为 UI 组件（如按钮）绑定'点击时调用工作流'等行为，实现前后端联动。"}, {"word": "AI 编程", "def": "以'描述—预览—对话修正'循环生成与迭代应用的开发范式。"}, {"word": "组件", "def": "可复用的界面/逻辑单元（按钮、表单、列表等），是低代码页面的积木。"}, {"word": "数据绑定", "def": "将界面元素与数据源字段关联，数据源变化自动反映到界面。"}], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch08.html"}, {"no": 9, "title": "第 9 章 系统实施、测试与项目管理", "summary": "把好最后一关：实施发布、测试策略与综合项目收官。本章把蓝图变成可用系统，用严谨测试与项目管理为全程课程画上句号。", "sections": ["案例导入 · 类Claw 智能体全生命周期安全治理", "第15章《系统实施》", "课程思政 · 价值引领", "理论基石 · 信息系统分析与设计", "9.1 实施与发布渠道", "9.1.1 发布渠道决策表", "9.1.2 上线检查清单（10 项）", "9.2 智能体测试策略", "9.2.1 需求 ID → 测试用例追踪矩阵", "9.2.2 四级评测与伦理测试矩阵", "9.3 运行维护与数据生命周期", "9.3.1 可观测性看板", "9.3.2 数据生命周期与智能体退役", "9.4 综合项目（Capstone）与项目管理"], "terms": [{"word": "回归测试", "def": "修改后重跑已有用例，确认新改动未破坏原有功能。"}, {"word": "幻觉", "def": "大模型生成与事实不符或知识库无关内容的现象，需通过测试与约束抑制。"}, {"word": "沙盒", "def": "隔离的运行环境，用于安全测试智能体调用外部工具的行为。"}, {"word": "持续集成 CI", "def": "频繁合并代码并自动构建/测试，尽早暴露集成问题。"}, {"word": "验收测试", "def": "按需求规格由用户/甲方确认系统是否达到交付标准的测试。"}], "url": "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/ch09.html"}];
+</script>
+<script>
+/* ===========================================================
+   ClassFlow v1.2 · 学生中心课堂增强层
+   身份入口 / 举手 / 高能提问 / AI 助学 / 随堂闯关 / 数据入仓
+   依赖：window.ClassFlow（只读 roster）、window.ISAD_KNOWLEDGE_INDEX（构建期生成）
+   边界：全部为本地演示态，不连接生产云端，不替代服务端鉴权
+   =========================================================== */
+(function(){
+  "use strict";
+
+  var KEY = "isad_classroom_v12";
+  var ROSTER_KEY = "isad_classflow_roster_v1";
+  var COURSE = "信息系统分析与设计";
+  var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
+
+  var QUIZ = [
+    { stem:"需求分析阶段的核心产出是什么？", options:["需求规格说明书","项目计划书","测试报告","用户手册"], answer:0,
+      exp:"需求规格说明书把模糊期望转成可验证规格，是后续设计与测试的共同输入。" },
+    { stem:"下面哪一项不属于可行性分析的四个常规维度？", options:["技术可行性","经济可行性","操作可行性","审美可行性"], answer:3,
+      exp:"教材采用技术、经济、操作、法律/隐私四维度；审美不是独立的常规可行性维度。" },
+    { stem:"RAG（检索增强生成）的核心思路是？", options:["先检索相关知识，再让模型基于证据生成","只靠模型参数记忆回答","把全部知识写进一句提示词","关闭检索以提高速度"], answer:0,
+      exp:"RAG 先从知识库取回相关片段，再让模型基于证据生成，能降低幻觉并便于溯源。" },
+    { stem:"“需求 ID → 测试用例”追踪矩阵主要解决什么问题？", options:["让界面更好看","证明每条需求都被后续设计/测试覆盖","减少代码行数","替代教师点名"], answer:1,
+      exp:"RTM 把需求、设计、测试串成可审计的证据链，是过程化考核的关键材料。" }
+  ];
+
+  var HOT_WORDS = ["什么是智能体","需求规格说明书","RAG 原理","可行性四维度","RTM"];
+
+  function now(){
+    try { return new Date().toISOString(); } catch(e){ return ""; }
+  }
+  function esc(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+  function load(){
+    try {
+      var raw = localStorage.getItem(KEY);
+      var d = raw ? JSON.parse(raw) : null;
+      if(!d || typeof d !== "object") return fresh();
+      return d;
+    } catch(e){ return fresh(); }
+  }
+  function fresh(){
+    return { version:"1.2", identity:null, draftRole:"student", roster:[], attendance:{},
+      hands:[], questions:[], quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0 };
+  }
+  var state = load();
+  function save(){
+    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
+    catch(e){ return false; }
+  }
+  function toast(msg, level){
+    if(window.ClassFlow && window.ClassFlow.__toast){ window.ClassFlow.__toast(msg, level); return; }
+    var t = document.getElementById("isdToast");
+    if(t){ t.textContent = msg; t.className = "cf-toast show " + (level || ""); setTimeout(function(){ t.className = "cf-toast"; }, 2600); }
+  }
+  function el(id){ return document.getElementById(id); }
+  function hidden(node, on){ if(node) node.hidden = !!on; }
+
+  /* ---------- 身份入口 ---------- */
+  function renderAuth(){
+    var root = el("isdAuth");
+    if(root) hidden(root, !!state.identity);
+    var sBtn = el("isdRoleStudent"), tBtn = el("isdRoleTeacher");
+    if(sBtn) sBtn.className = "isd-role" + (state.draftRole === "student" ? " on" : "");
+    if(tBtn) tBtn.className = "isd-role" + (state.draftRole === "teacher" ? " on" : "");
+    var nameInput = el("isdName");
+    if(nameInput && !nameInput.value) nameInput.value = state.draftRole === "teacher" ? "演示教师" : "演示学生";
+    var sidInput = el("isdSid");
+    if(sidInput && !sidInput.value) sidInput.value = state.draftRole === "teacher" ? "T000" : "2503408001";
+    var courseInput = el("isdCourse");
+    if(courseInput && !courseInput.value) courseInput.value = COURSE;
+    var classInput = el("isdClass");
+    if(classInput && !classInput.value) classInput.value = CLASS_NAME;
+  }
+  function pickRole(role){
+    state.draftRole = role; save(); renderAuth();
+  }
+  function submitIdentity(){
+    var name = (el("isdName") && el("isdName").value || "").trim();
+    if(!name){ toast("请填写实名后再进入课堂", "warn"); return false; }
+    var role = state.draftRole || "student";
+    state.identity = {
+      role: role,
+      name: name,
+      sid: (el("isdSid") && el("isdSid").value || "").trim(),
+      course: (el("isdCourse") && el("isdCourse").value || COURSE).trim(),
+      className: (el("isdClass") && el("isdClass").value || CLASS_NAME).trim(),
+      time: now()
+    };
+    state.patchCount++;
+    save(); renderIdentity(); renderAuth(); refreshAll();
+    toast((role === "teacher" ? "教师" : "学生") + "身份已就绪：" + name);
+    return true;
+  }
+  function switchRole(){
+    state.identity = null; state.draftRole = "student"; save();
+    renderIdentity(); renderAuth(); toast("已退出，请重新选择身份");
+  }
+  function renderIdentity(){
+    var chip = el("isdIdentityChip");
+    if(chip){
+      var id = state.identity;
+      chip.textContent = id ? (id.role === "teacher" ? "教师 · " : "学生 · ") + id.name : "未进入课堂";
+      chip.className = "isd-chip" + (id && id.role === "teacher" ? " teacher" : "");
+    }
+    var label = el("isdDockLabel");
+    if(label) label.textContent = state.identity && state.identity.role === "teacher" ? "教师工作台" : "学习工具";
+    var studentOnly = el("isdDockStudent"), teacherOnly = el("isdDockTeacher");
+    if(studentOnly) hidden(studentOnly, !state.identity || state.identity.role !== "student");
+    if(teacherOnly) hidden(teacherOnly, !state.identity || state.identity.role !== "teacher");
+  }
+
+  /* ---------- 面板开关 ---------- */
+  function closePanels(){
+    ["isdAIPanel","isdMapPanel","isdQuizPanel","isdHandPanel","isdAskPanel","isdQWallPanel","isdAttPanel","isdPatchPanel"].forEach(function(id){
+      hidden(el(id), true);
+    });
+  }
+  function openPanel(id){
+    if(!state.identity){ renderAuth(); toast("请先完成课堂身份选择", "warn"); return; }
+    closePanels();
+    var p = el(id);
+    if(p){ hidden(p, false); if(p.scrollIntoView) { /* 不强制滚动，避免打断阅读 */ } }
+    if(id === "isdAIPanel") renderAI();
+    if(id === "isdMapPanel") renderMap();
+    if(id === "isdQuizPanel") renderQuiz();
+    if(id === "isdHandPanel") renderHand();
+    if(id === "isdAskPanel") renderAsk();
+    if(id === "isdQWallPanel") renderQuestionWall();
+    if(id === "isdAttPanel") renderAttendance();
+    if(id === "isdPatchPanel") renderPatch();
+  }
+  function toggleDock(){
+    var box = el("isdDockItems");
+    if(box) hidden(box, !box.hidden);
+  }
+  function setFont(scale){
+    var root = document.documentElement || {};
+    if(root.style && root.style.setProperty) root.style.setProperty("--isd-fs", String(scale));
+    ["isdFontS","isdFontM","isdFontL"].forEach(function(id){
+      var b = el(id); if(b) b.className = (id === "isdFontS" && scale === 0.92) ||
+        (id === "isdFontM" && scale === 1) || (id === "isdFontL" && scale === 1.12) ? "on" : "";
+    });
+  }
+
+  /* ---------- AI 助学：离线教材知识检索 ---------- */
+  function knowledge(){
+    return window.ISAD_KNOWLEDGE_INDEX || [];
+  }
+  function searchKnowledge(q){
+    var grams = [];
+    for(var i=0;i<q.length-1;i++) grams.push(q.substr(i,2));
+    var hits = [];
+    knowledge().forEach(function(entry){
+      var hay = [entry.title || "", entry.summary || "", (entry.sections || []).join(" "),
+        (entry.terms || []).map(function(t){ return (t.word || "") + " " + (t.def || ""); }).join(" ")].join(" ");
+      var score = 0;
+      grams.forEach(function(g){ if(g && hay.indexOf(g) > -1) score += 1; });
+      if((entry.title || "").indexOf(q) > -1) score += 6;
+      if(q && hay.indexOf(q) > -1) score += 3;
+      if(score > 0) hits.push({ entry:entry, score:score });
+    });
+    hits.sort(function(a,b){ return b.score - a.score; });
+    return hits.slice(0,3);
+  }
+  function askAI(text){
+    var q = String(text || "").trim();
+    if(!q){ toast("先输入一个学习问题", "warn"); return ""; }
+    var log = el("isdAILog");
+    if(log){
+      log.insertAdjacentHTML("beforeend", '<div class="isd-msg me"><span class="who">我</span>' + esc(q) + '</div>');
+      log.scrollTop = log.scrollHeight;
+    }
+    var hits = searchKnowledge(q);
+    var answer = "";
+    if(!hits.length){
+      answer = "我在教材索引里暂时没找到「" + esc(q) + "」的直接对应。可以换个说法，或点下面的高频词试试。";
+    } else {
+      answer = "在教材索引中找到 " + hits.length + " 处相关内容：<br>";
+      hits.forEach(function(h, i){
+        var e = h.entry;
+        var secs = (e.sections || []).slice(0,2).map(esc).join(" · ");
+        var terms = (e.terms || []).slice(0,2).map(function(t){ return esc(t.word) + "：" + esc(t.def); }).join("；");
+        answer += '<div style="margin:8px 0;padding-left:10px;border-left:3px solid rgba(110,135,142,.5)">' +
+          '<b>' + (i+1) + '. ' + esc(e.title || "教材章节") + '</b><br>' +
+          (secs ? '要点：' + secs + '<br>' : '') +
+          (terms ? '术语：' + terms + '<br>' : '') +
+          '<a href="' + esc(e.url || "#") + '" target="_blank" rel="noopener">去阅读该章 →</a></div>';
+      });
+    }
+    if(log){
+      log.insertAdjacentHTML("beforeend", '<div class="isd-msg ai"><span class="who">教材助学助手</span>' + answer + '</div>');
+      log.scrollTop = log.scrollHeight;
+    }
+    var input = el("isdAIInput"); if(input) input.value = "";
+    return answer.replace(/<[^>]+>/g, "");
+  }
+  function renderAI(){
+    var log = el("isdAILog");
+    if(log && !log.childNodes.length){
+      log.innerHTML = '<div class="isd-msg ai"><span class="who">教材助学助手</span>' +
+        '你好，我是基于本教材九章标题、小节与术语表构建的<b>离线助学助手</b>。问我一个概念，我会告诉你它在哪一章、要点是什么，并给出阅读入口。</div>';
+    }
+    var quick = el("isdAIQuick");
+    if(quick && !quick.innerHTML){
+      quick.innerHTML = HOT_WORDS.map(function(w){ return '<button type="button" data-w="' + esc(w) + '">' + esc(w) + '</button>'; }).join("");
+      var btns = quick.getElementsByTagName ? quick.getElementsByTagName("button") : (quick.children || []);
+      for(var i=0;i<btns.length;i++){
+        btns[i].addEventListener("click", function(){ askAI(this.getAttribute("data-w")); });
+      }
+    }
+  }
+
+  /* ---------- 学习地图 / 简洁目录 ---------- */
+  function renderMap(){
+    var box = el("isdMapStage");
+    if(!box) return;
+    var stages = [
+      { name:"① 认知与规划", from:1, to:2 },
+      { name:"② 需求分析", from:3, to:3 },
+      { name:"③ 设计与知识", from:4, to:6 },
+      { name:"④ 实施与治理", from:7, to:9 }
+    ];
+    var idx = knowledge();
+    box.innerHTML = stages.map(function(st){
+      var items = [];
+      for(var n=st.from;n<=st.to;n++){
+        var e = null;
+        for(var k=0;k<idx.length;k++){ if(idx[k].no === n){ e = idx[k]; break; } }
+        var title = e ? e.title : "第 " + n + " 章";
+        var secs = e && e.sections ? e.sections.slice(0,2).join(" · ") : "点击进入章节";
+        var url = e ? e.url : "#";
+        items.push('<a href="' + esc(url) + '" target="_blank" rel="noopener">' + esc(title) + '<small>' + esc(secs) + '</small></a>');
+      }
+      return '<div class="isd-map-col"><h4>' + st.name + '</h4>' + items.join("") + '</div>';
+    }).join("");
+  }
+
+  /* ---------- 随堂闯关 ---------- */
+  function renderQuiz(){
+    var body = el("isdQuizBody");
+    if(!body) return;
+    var q = QUIZ[state.quiz.idx % QUIZ.length];
+    var picked = state.quiz.picked;
+    var opts = q.options.map(function(o, i){
+      var cls = "isd-quiz-opt";
+      if(picked !== null && picked !== undefined){
+        if(i === q.answer) cls += " right";
+        else if(i === picked) cls += " wrong";
+      }
+      return '<button type="button" class="' + cls + '" onclick="ISADClassroom.answerQuiz(' + i + ')">' +
+        String.fromCharCode(65+i) + '. ' + esc(o) + '</button>';
+    }).join("");
+    var feedback = "";
+    if(picked !== null && picked !== undefined){
+      var ok = picked === q.answer;
+      feedback = '<div class="isd-quiz-exp"><b>' + (ok ? "答对了" : "再看一眼") + '</b> · ' + esc(q.exp) + '</div>' +
+        '<div class="isd-quiz-score"><span>本题 ' + (ok ? "+1" : "+0") + '</span>' +
+        '<span>累计 ' + state.quiz.correct + ' / ' + state.quiz.answered + '</span></div>' +
+        '<div style="margin-top:12px"><button type="button" class="isd-dock-btn" onclick="ISADClassroom.nextQuiz()">下一题 →</button></div>';
+    }
+    body.innerHTML = '<div class="isd-quiz-q">第 ' + (state.quiz.idx % QUIZ.length + 1) + ' / ' + QUIZ.length + ' 题　' + esc(q.stem) + '</div>' + opts + feedback;
+  }
+  function answerQuiz(i){
+    if(state.quiz.picked !== null && state.quiz.picked !== undefined) return;
+    state.quiz.picked = i;
+    state.quiz.answered++;
+    if(i === QUIZ[state.quiz.idx % QUIZ.length].answer) state.quiz.correct++;
+    save(); renderQuiz();
+  }
+  function nextQuiz(){
+    state.quiz.idx = (state.quiz.idx + 1) % QUIZ.length;
+    state.quiz.picked = null; save(); renderQuiz();
+  }
+
+  /* ---------- 举手 ---------- */
+  function renderHand(){
+    var teacherBox = el("isdHandList"), studentBox = el("isdMyHand");
+    var id = state.identity || {};
+    if(studentBox){
+      var mine = state.hands.filter(function(h){ return h.sid === id.sid && !h.handled; })[0];
+      studentBox.innerHTML = mine ? '<div class="isd-item"><span class="who">已举手</span><span class="txt">' +
+        esc(mine.time) + '</span><button type="button" onclick="ISADClassroom.cancelHand()">取消</button></div>' :
+        '<div class="isd-empty">你还没有举手。需要老师关注时点一下「我要举手」。</div>';
+    }
+    if(teacherBox){
+      teacherBox.innerHTML = state.hands.length ? state.hands.map(function(h){
+        return '<div class="isd-item' + (h.handled ? ' done' : '') + '"><span class="who">' + esc(h.name) + '</span>' +
+          '<span class="sid">' + esc(h.sid) + '</span><span class="txt">' + esc(h.time) + '</span>' +
+          (h.handled ? '<span class="time">已回应</span>' : '<button type="button" onclick="ISADClassroom.markHand(' + h.id + ')">标记已回应</button>') +
+          '</div>';
+      }).join("") : '<div class="isd-empty">暂无学生举手</div>';
+    }
+  }
+  function raiseHand(){
+    if(!state.identity || state.identity.role !== "student"){ toast("只有学生身份可以举手", "warn"); return; }
+    var dup = state.hands.filter(function(h){ return h.sid === state.identity.sid && !h.handled; })[0];
+    if(dup){ toast("你已举过手，老师会看到你", "warn"); return; }
+    state.hands.unshift({ id:Date.now(), name:state.identity.name, sid:state.identity.sid,
+      course:state.identity.course, className:state.identity.className, time:now(), handled:false });
+    save(); renderHand(); toast("已举手，教师工作台可见");
+  }
+  function cancelHand(){
+    state.hands = state.hands.filter(function(h){ return !(h.sid === state.identity.sid && !h.handled); });
+    save(); renderHand(); toast("已取消举手");
+  }
+  function markHand(id){
+    state.hands.forEach(function(h){ if(h.id === id) h.handled = true; });
+    save(); renderHand(); toast("已标记为回应");
+  }
+
+  /* ---------- 提问与高能提问墙 ---------- */
+  function renderAsk(){
+    var box = el("isdMyQuestions");
+    if(!box) return;
+    var id = state.identity || {};
+    var mine = state.questions.filter(function(q){ return q.sid === id.sid; });
+    box.innerHTML = mine.length ? mine.map(function(q){
+      return '<div class="isd-item' + (q.handled ? ' done' : '') + '"><span class="txt">' + esc(q.text) +
+        '</span><span class="time">' + esc(q.time) + (q.handled ? ' · 已处理' : '') + '</span></div>';
+    }).join("") : '<div class="isd-empty">你还没有提问</div>';
+  }
+  function submitQuestion(){
+    var input = el("isdAskInput");
+    var text = input && input.value ? input.value.trim() : "";
+    if(!text){ toast("请先写下你的问题", "warn"); return; }
+    if(!state.identity || state.identity.role !== "student"){ toast("只有学生身份可以提问", "warn"); return; }
+    state.questions.unshift({ id:Date.now(), name:state.identity.name, sid:state.identity.sid,
+      course:state.identity.course, className:state.identity.className, text:text, time:now(),
+      handled:false, pinned:false });
+    if(input) input.value = "";
+    save(); renderAsk(); renderQuestionWall(); toast("问题已上墙，教师端可查看");
+  }
+  function renderQuestionWall(){
+    var wall = el("isdQWallList");
+    if(!wall) return;
+    var qs = state.questions.slice().sort(function(a,b){ return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    wall.innerHTML = qs.length ? qs.map(function(q){
+      return '<div class="isd-hot' + (q.pinned ? ' pinned' : '') + '">' +
+        '<span class="badge">' + (q.pinned ? '已置顶' : '高能提问') + '</span>' +
+        '<span class="meta">' + esc(q.name) + ' · ' + esc(q.sid) + ' · ' + esc(q.className) + '</span>' +
+        '<p>' + esc(q.text) + '</p><div class="acts">' +
+        '<button type="button" onclick="ISADClassroom.pinQuestion(' + q.id + ')">' + (q.pinned ? '取消置顶' : '置顶') + '</button>' +
+        '<button type="button" onclick="ISADClassroom.doneQuestion(' + q.id + ')">' + (q.handled ? '恢复待处理' : '标记已处理') + '</button>' +
+        '<span class="time">' + esc(q.time) + '</span></div></div>';
+    }).join("") : '<div class="isd-empty">暂无提问上墙</div>';
+  }
+  function pinQuestion(id){
+    state.questions.forEach(function(q){ if(q.id === id) q.pinned = !q.pinned; });
+    save(); renderQuestionWall();
+  }
+  function doneQuestion(id){
+    state.questions.forEach(function(q){ if(q.id === id) q.handled = !q.handled; });
+    save(); renderQuestionWall();
+  }
+
+  /* ---------- 考勤快速操作 ---------- */
+  function syncRoster(){
+    if(window.ClassFlow && window.ClassFlow.getRoster){
+      var r = window.ClassFlow.getRoster();
+      if(r && r.学生 && r.学生.length) state.roster = r.学生;
+    }
+    return state.roster || [];
+  }
+  function renderAttendance(){
+    var box = el("isdAttList");
+    if(!box) return;
+    var rows = syncRoster();
+    if(!rows.length){
+      rows = [{学号:"2503408001",姓名:"张三",状态:"正常"},{学号:"2503408002",姓名:"李四",状态:"请假"}];
+    }
+    box.innerHTML = rows.map(function(r, i){
+      var sid = String(r.学号 || ""), nm = String(r.姓名 || "");
+      var st = state.attendance[sid] ? state.attendance[sid].status : (r.状态 || "正常");
+      function btn(status, cls){
+        return '<button type="button" class="' + cls + (st === status ? ' on' : '') +
+          '" onclick="ISADClassroom.setAttendance(\'' + esc(sid) + '\',\'' + status + '\')">' + status + '</button>';
+      }
+      return '<div class="isd-att-row"><span class="nm" title="点击快速切换请假" onclick="ISADClassroom.setAttendance(\'' +
+        esc(sid) + '\',\'' + (st === "请假" ? "正常" : "请假") + '\')">' + esc(nm) + '</span>' +
+        '<span class="sid">' + esc(sid) + '</span>' + btn("正常","") + btn("请假","leave") + btn("缺勤","absent") + '</div>';
+    }).join("");
+  }
+  function setAttendance(sid, status){
+    syncRoster();
+    if(window.ClassFlow && window.ClassFlow.getRoster){
+      var r = window.ClassFlow.getRoster();
+      if(r && r.学生){
+        r.学生.forEach(function(s){ if(String(s.学号) === String(sid)){ s.状态 = status; s.备注 = "课堂点名：" + status; } });
+        try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch(e){}
+      }
+    }
+    state.attendance[sid] = { status:status, time:now(), operator:(state.identity && state.identity.name) || "教师" };
+    save(); renderAttendance(); toast("已标记 " + sid + " 为" + status);
+  }
+
+  /* ---------- 过程化数据入仓补丁 ---------- */
+  function buildPatch(){
+    syncRoster();
+    var id = state.identity || {};
+    var stamp = now().slice(0,10).replace(/-/g,"");
+    return {
+      "_说明":"本地演示生成的入仓补丁；真实写入仓库前须脱敏学号并经教师确认，不自动写生产云端",
+      文件: "data/sessions/" + stamp + "-" + (id.className || "class").replace(/\s+/g,"") + ".json",
+      课程: id.course || COURSE,
+      班级: id.className || CLASS_NAME,
+      操作人: id.name || "未认证",
+      角色: id.role || "guest",
+      生成时间: now(),
+      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果"],
+      名单: state.roster || [],
+      考勤变更: state.attendance || {},
+      举手记录: state.hands || [],
+      提问记录: state.questions || [],
+      随堂测评: { 答对:state.quiz.correct || 0, 作答数:state.quiz.answered || 0, 题库数:QUIZ.length },
+      隐私处理: "演示数据使用脱敏学号；真实归档须按最小必要原则再次脱敏"
+    };
+  }
+  function renderPatch(){
+    var pre = el("isdPatchPreview");
+    if(pre) pre.textContent = JSON.stringify(buildPatch(), null, 2);
+  }
+  function downloadPatch(){
+    var text = JSON.stringify(buildPatch(), null, 2);
+    try {
+      var blob = new Blob([text], {type:"application/json;charset=utf-8"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = buildPatch().文件.split("/").pop() || "classroom-patch.json";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("课堂数据补丁已下载，可提交到仓库 data/sessions/");
+    } catch(e){ toast("当前环境不支持下载，请直接复制预览内容", "warn"); }
+  }
+  function importRoster(){
+    if(window.CFDemo && window.CFDemo.fillRoster) window.CFDemo.fillRoster();
+    if(window.CFDemo && window.CFDemo.openDock) window.CFDemo.openDock();
+    toast("已填入示例名单并展开 ClassFlow 名单工具");
+  }
+
+  function refreshAll(){
+    renderIdentity(); renderHand(); renderAsk(); renderQuestionWall(); renderAttendance(); renderAuth();
+  }
+
+  /* ---------- 初始化：注入 UI ---------- */
+  var AUTH_HTML =
+    '<div class="isd-auth" id="isdAuth" hidden>' +
+      '<div class="isd-auth-card">' +
+        '<span class="isd-auth-kicker">CLASSFLOW · 课堂身份入口</span>' +
+        '<h2>进入课堂前，先告诉我你是谁</h2>' +
+        '<p>教材阅读与课堂互动分离：选择身份后，学生可举手/提问/闯关，教师可点名/查看高能提问/生成入仓补丁。演示身份仅保存在本机浏览器。</p>' +
+        '<div class="isd-roles">' +
+          '<button type="button" class="isd-role" id="isdRoleStudent" onclick="ISADClassroom.pickRole(\'student\')">' +
+            '<b>我是学生</b><span>实名 + 课程班级，进入后可举手、提问、使用 AI 助学与随堂闯关。</span></button>' +
+          '<button type="button" class="isd-role" id="isdRoleTeacher" onclick="ISADClassroom.pickRole(\'teacher\')">' +
+            '<b>我是教师</b><span>实名 + 课程班级，进入后可导入名单、点名、查看举手与提问墙。</span></button>' +
+        '</div>' +
+        '<div class="isd-auth-fields">' +
+          '<label>实名<input type="text" id="isdName" placeholder="请输入姓名"></label>' +
+          '<label>学号 / 工号<input type="text" id="isdSid" placeholder="学生填学号，教师填工号"></label>' +
+          '<label>课程<input type="text" id="isdCourse" value="' + COURSE + '"></label>' +
+        '</div>' +
+        '<label class="isd-auth-wide">课程班级<input type="text" id="isdClass" value="' + CLASS_NAME + '"></label>' +
+        '<div class="isd-auth-actions">' +
+          '<button type="button" onclick="ISADClassroom.submitIdentity()">进入课堂</button>' +
+          '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">重新选择身份</button>' +
+        '</div>' +
+        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，实名只写在你的浏览器本地；真实部署须接入服务端鉴权与一次性课堂码。</p>' +
+      '</div>' +
+    '</div>';
+
+  var TOP_HTML =
+    '<div class="isd-topbar-tools">' +
+      '<span class="isd-chip" id="isdIdentityChip" title="点击切换身份" onclick="ISADClassroom.switchRole()">未进入课堂</span>' +
+      '<span class="isd-font"><button type="button" id="isdFontS" onclick="ISADClassroom.setFont(0.92)">A-</button>' +
+      '<button type="button" id="isdFontM" class="on" onclick="ISADClassroom.setFont(1)">A</button>' +
+      '<button type="button" id="isdFontL" onclick="ISADClassroom.setFont(1.12)">A+</button></span>' +
+    '</div>';
+
+  var DOCK_HTML =
+    '<div class="isd-dock" id="isdDock">' +
+      '<button type="button" class="isd-dock-main" id="isdDockLabel" onclick="ISADClassroom.toggleDock()">学习工具</button>' +
+      '<div class="isd-dock-items" id="isdDockItems" hidden>' +
+        '<div id="isdDockStudent">' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdMapPanel\')"><i>图</i>学习地图 / 目录</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdQuizPanel\')"><i>测</i>随堂闯关</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAIPanel\')"><i>AI</i>教材助学助手</button>' +
+          '<button type="button" class="isd-dock-btn alert" onclick="ISADClassroom.raiseHand()"><i>手</i>我要举手</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAskPanel\')"><i>问</i>我要提问</button>' +
+        '</div>' +
+        '<div id="isdDockTeacher" hidden>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.importRoster()"><i>单</i>导入 / 查看名单</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAttPanel\')"><i>勤</i>课堂点名</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdHandPanel\')"><i>手</i>举手列表</button>' +
+          '<button type="button" class="isd-dock-btn alert" onclick="ISADClassroom.openPanel(\'isdQWallPanel\')"><i>燃</i>高能提问墙</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdPatchPanel\')"><i>仓</i>生成入仓补丁</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+
+  var PANELS_HTML =
+    '<section class="isd-panel" id="isdAIPanel" hidden><div class="isd-head"><b>教材助学助手</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><div class="isd-ai-log" id="isdAILog"></div><div class="isd-ai-quick" id="isdAIQuick"></div>' +
+      '<div class="isd-ai-input"><input type="text" id="isdAIInput" placeholder="例如：什么是 RAG？" onkeydown="if(event.key===\'Enter\')ISADClassroom.askAI(document.getElementById(\'isdAIInput\').value)">' +
+      '<button type="button" onclick="ISADClassroom.askAI(document.getElementById(\'isdAIInput\').value)">问</button></div>' +
+      '<p class="isd-ai-foot">离线索引：九章标题 / 小节 / 术语表；不联网、不替代教师答疑。</p></div></section>' +
+
+    '<section class="isd-panel wide" id="isdMapPanel" hidden><div class="isd-head"><b>学习地图 · 简洁目录</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">先看四阶段，再点章节：主线是「认知与规划 → 需求 → 设计 → 实施」，每章实验交接物就是下一章输入。</p>' +
+      '<div class="isd-map-stage" id="isdMapStage"></div></div></section>' +
+
+    '<section class="isd-panel" id="isdQuizPanel" hidden><div class="isd-head"><b>随堂闯关</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body" id="isdQuizBody"></div></section>' +
+
+    '<section class="isd-panel" id="isdHandPanel" hidden><div class="isd-head"><b>举手列表</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><div class="isd-list" id="isdHandList"></div></div></section>' +
+
+    '<section class="isd-panel" id="isdAskPanel" hidden><div class="isd-head"><b>我要提问</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><div class="isd-ask-form"><textarea id="isdAskInput" placeholder="写下你在阅读中遇到的问题…"></textarea>' +
+      '<button type="button" onclick="ISADClassroom.submitQuestion()">发送提问</button></div><div class="isd-list" id="isdMyQuestions"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdQWallPanel" hidden><div class="isd-head"><b>高能提问墙</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">借鉴直播间高能弹幕：学生提问带姓名、学号与班级上墙，教师可置顶或标记已处理。</p>' +
+      '<div class="isd-qwall" id="isdQWallList"></div></div></section>' +
+
+    '<section class="isd-panel" id="isdAttPanel" hidden><div class="isd-head"><b>课堂点名 · 快速标记</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">点姓名快速切换请假 / 正常；也可分别标记请假、缺勤。状态同步到 ClassFlow 名单并可生成入仓补丁。</p>' +
+      '<div class="isd-att" id="isdAttList"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdPatchPanel" hidden><div class="isd-head"><b>课堂数据入仓补丁</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body isd-patch"><p class="isd-map-key">把名单、考勤变更、举手、提问与测评结果生成可版本化的 JSON 文本；下载后提交到仓库 data/sessions/，不自动写生产云端。</p>' +
+      '<pre id="isdPatchPreview"></pre><div class="acts"><button type="button" onclick="ISADClassroom.downloadPatch()">下载 JSON 补丁</button>' +
+      '<button type="button" onclick="ISADClassroom.renderPatch()">刷新预览</button></div></div></section>' +
+
+    '<div class="cf-toast" id="isdToast"></div>';
+
+  function init(){
+    if(document.body && !el("isdAuth")) document.body.insertAdjacentHTML("beforeend", AUTH_HTML + DOCK_HTML + PANELS_HTML);
+    var bar = null;
+    if(document.querySelector) bar = document.querySelector(".topbar .wrap");
+    if(bar && !el("isdIdentityChip")) bar.insertAdjacentHTML("beforeend", TOP_HTML);
+    renderIdentity(); renderAuth(); renderAI(); renderQuiz(); refreshAll();
+  }
+
+  window.ISADClassroom = {
+    pickRole:pickRole, submitIdentity:submitIdentity, switchRole:switchRole, setFont:setFont,
+    toggleDock:toggleDock, openPanel:openPanel, closePanels:closePanels, askAI:askAI,
+    searchKnowledge:searchKnowledge, renderAI:renderAI, renderMap:renderMap,
+    answerQuiz:answerQuiz, nextQuiz:nextQuiz, raiseHand:raiseHand, cancelHand:cancelHand,
+    markHand:markHand, submitQuestion:submitQuestion, pinQuestion:pinQuestion, doneQuestion:doneQuestion,
+    setAttendance:setAttendance, importRoster:importRoster, buildPatch:buildPatch,
+    downloadPatch:downloadPatch, renderPatch:renderPatch, refreshAll:refreshAll,
+    _state:function(){ return state; }
+  };
+
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
   else init();
 })();
 
