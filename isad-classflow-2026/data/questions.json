@@ -1,0 +1,17 @@
+{
+  "课堂号": "ISAD",
+  "说明": "随堂题样例；answer_index 仅存在于受控仓库，学生端云端列级不可读",
+  "字段口径": ["id", "room", "stem", "options", "answer_index", "explanation", "published", "updated_at"],
+  "记录": [
+    {
+      "id": 1,
+      "room": "ISAD",
+      "stem": "需求分析阶段的核心产出是什么？",
+      "options": ["需求规格说明书", "项目计划", "测试报告", "用户手册"],
+      "answer_index": 0,
+      "explanation": "SA 阶段产出需求规格说明书，作为后续设计的输入。",
+      "published": true,
+      "updated_at": "2026-12-11T19:07:00+08:00"
+    }
+  ]
+}
