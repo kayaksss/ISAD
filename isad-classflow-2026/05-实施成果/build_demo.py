@@ -14,7 +14,8 @@
 运行： python build_demo.py
 产出： ClassFlow-交互演示.html （自包含，双击即开，file:// 亦可运行）
 """
-import os, io, re
+import os, io, re, json
+import html as htmlmod
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -54,6 +55,74 @@ def clean_textbook_body():
     return re.sub(r'href="([^"]+)"', repl, body)
 
 
+CHAPTER_TITLES = {
+    1:"第1章 信息系统与智能体概述", 2:"第2章 信息系统规划与可行性分析",
+    3:"第3章 系统需求分析", 4:"第4章 系统总体设计与智能体架构",
+    5:"第5章 知识库设计与提示词工程", 6:"第6章 智能体记忆与多模态设计",
+    7:"第7章 复杂工作流与多智能体系统", 8:"第8章 低代码应用开发与 AI 编程",
+    9:"第9章 系统实施测试与项目管理"
+}
+CHAPTER_SECTIONS = {
+    1:["智能体四能力","感知—决策—行动","平台选型"],
+    2:["生命周期","立项说明书","可行性四维度"],
+    3:["需求获取","功能/非功能","用例图","需求 ID","RTM"],
+    4:["设计原则","组件图","时序图","MCP 契约"],
+    5:["提示词组成","RAG 原理","知识库配置","上下文工程"],
+    6:["记忆三工具","记忆 vs 知识","多模态能力"],
+    7:["进阶节点","嵌套编排","多 Agent 协作"],
+    8:["智能体 vs 低代码","事件绑定","AI 编程"],
+    9:["四级评测","测试追踪矩阵","Capstone 收口"]
+}
+
+
+def plain(s):
+    s = re.sub(r"<[^>]+>", " ", s or "")
+    s = re.sub(r"[\U00010000-\U0010ffff]", "", htmlmod.unescape(s))
+    return re.sub(r"\s+", " ", s).strip()
+
+
+def build_knowledge_index():
+    """从教材章节正文抽取标题/小节/术语，生成 AI 助学助手的离线检索索引。"""
+    out = []
+    chapter_dir = os.path.dirname(TEXTBOOK)
+    for n in range(1, 10):
+        path = os.path.join(chapter_dir, "ch%02d.html" % n)
+        title = CHAPTER_TITLES[n]
+        summary = "本章要点：" + "、".join(CHAPTER_SECTIONS[n][:3])
+        sections, terms = [], []
+        if os.path.exists(path):
+            s = read(path)
+            m = re.search(r"<h1[^>]*>(.*?)</h1>", s, re.S)
+            if m and plain(m.group(1)):
+                title = plain(m.group(1)).replace("　", " ")
+            m = re.search(r'<p class="progress-txt"[^>]*>(.*?)</p>', s, re.S)
+            if m and plain(m.group(1)):
+                summary = plain(m.group(1))
+            for h in re.findall(r"<h3[^>]*>(.*?)</h3>", s, re.S):
+                t = plain(h)
+                if t and t not in sections:
+                    sections.append(t)
+            for d, w in re.findall(r'<span class="term"[^>]*data-def="([^"]*)"[^>]*>(.*?)</span>', s, re.S):
+                word, definition = plain(w), plain(d)
+                if word and definition:
+                    terms.append({"word": word, "def": definition})
+        if not sections:
+            sections = CHAPTER_SECTIONS[n][:]
+        out.append({"no": n, "title": title, "summary": summary,
+                    "sections": sections[:14], "terms": terms[:20],
+                    "url": PAGES + "ch%02d.html" % n})
+    return out
+
+
+knowledge_index = build_knowledge_index()
+INDEX_PATH = os.path.join(ROOT, "data", "knowledge-index.json")
+if os.path.isdir(os.path.dirname(INDEX_PATH)):
+    with io.open(INDEX_PATH, "w", encoding="utf-8") as f:
+        f.write(json.dumps({"说明":"AI 助学助手离线索引；来源为课程教材九章标题、小节与术语表",
+                            "生成日期":"2026-12-18", "章节":knowledge_index}, ensure_ascii=False, indent=2))
+knowledge_script = "window.ISAD_KNOWLEDGE_INDEX = " + json.dumps(knowledge_index, ensure_ascii=False).replace("</", "<\\/") + ";"
+
+
 real_body = clean_textbook_body()
 try:
     real_app_js = read(REAL_APP)
@@ -63,6 +132,8 @@ except Exception:
 app_js = read(os.path.join(HERE, "classflow.js"))
 cloud_js = read(os.path.join(HERE, "classflow-cloud.js"))
 enhance_css = read(os.path.join(HERE, "classflow-enhance.css"))
+classroom_css = read(os.path.join(HERE, "classflow-classroom.css"))
+classroom_js = read(os.path.join(HERE, "classflow-classroom.js"))
 try:
     base_css = read(os.path.join(REF, "style.css"))
 except Exception:
@@ -616,6 +687,9 @@ html = """<!doctype html>
 <style>
 %s
 </style>
+<style>
+%s
+</style>
 </head>
 <body>
 %s
@@ -632,11 +706,18 @@ html = """<!doctype html>
 <script>
 %s
 </script>
+<script>
+%s
+</script>
+<script>
+%s
+</script>
 </body>
 </html>
-""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS,
+""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS, classroom_css,
        real_body, DEMO_HTML,
-       MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS)
+       MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS,
+       knowledge_script, classroom_js)
 
 out = os.path.join(HERE, "ClassFlow-交互演示.html")
 with io.open(out, "w", encoding="utf-8") as f:
