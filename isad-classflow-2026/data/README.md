@@ -10,9 +10,14 @@
 | `danmaku.json` | 弹幕归档 | id、room、content、nickname、visible、created_at |
 | `questions.json` | 随堂题 | id、room、stem、options、answer_index、published、updated_at |
 | `answers.json` | 答卷与统计快照 | question_id、display_name、choice、created_at、统计快照 |
-| `sessions/*.json` | 单次课过程快照 | 课堂号、起止、事件序列、归档清单 |
+| `sessions/*.json` | 单次课过程快照 | 课程、班级、名单、考勤变更、举手、提问、随堂测评、字段口径、隐私处理 |
+| `knowledge-index.json` | AI 助学助手离线索引 | no、title、summary、sections、terms、url（由 `build_demo.py` 从九章正文自动生成） |
 
-所有记录均含 `room`（课堂号）与 ISO 8601 时间戳，保证可追溯。
+所有课堂记录均含课程/班级与 ISO 8601 时间戳，保证可追溯。`knowledge-index.json` 为教材内容索引，不含学生个人信息。
+
+### v1.2 新增会话样例
+
+`data/sessions/ISAD-2026-12-18-演示班级.json` 展示学生中心增强产生的完整字段：名单、考勤变更、举手记录、提问记录、随堂测评与隐私处理说明。该文件由"生成入仓补丁"界面的结构人工整理；页面不会自动写仓库或生产云端。
 
 ## 提交频率与冲突处理
 
