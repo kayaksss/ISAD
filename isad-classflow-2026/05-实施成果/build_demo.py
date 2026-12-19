@@ -14,7 +14,7 @@
 运行： python build_demo.py
 产出： ClassFlow-交互演示.html （自包含，双击即开，file:// 亦可运行）
 """
-import os, io, re, json
+import os, io, re, json, subprocess
 import html as htmlmod
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -22,6 +22,7 @@ ROOT = os.path.dirname(HERE)
 REF = os.path.join(os.path.dirname(ROOT), "ISAD", "refs")
 TEXTBOOK = os.path.join(REF, "textbook", "index.html")
 REAL_APP = os.path.join(REF, "app.js")
+PAGES_ROOT = "https://kayaksss.github.io/ISAD/"
 
 
 def read(p):
@@ -32,27 +33,82 @@ def read(p):
 PAGES = "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/"
 
 
-def clean_textbook_body():
-    """提取真实教材 body 并清理：去编辑器属性、去脚本引用、章节点击指向真实 Pages。"""
-    try:
-        s = read(TEXTBOOK)
-    except Exception:
-        return "<section class='hero'><div class='wrap'><span class='kicker'>DIGITAL TEXTBOOK</span>" \
-               "<h1>信息系统分析与设计（智能体实战版）</h1><p>《信息系统分析与设计》配套数字教材。</p></div></section>"
-    m = re.search(r"<body[^>]*>(.*)</body>", s, re.S)
-    body = m.group(1) if m else s
+def clean_html(src, rewrite_assets=True):
+    """清理教材 HTML：去编辑器属性/脚本，章节链接改为壳内跳转，资源链接指向 Pages。"""
+    m = re.search(r"<body[^>]*>(.*)</body>", src, re.S)
+    body = m.group(1) if m else src
     body = re.sub(r"\s+data-page-node-id=\"[^\"]*\"", "", body)
-    body = re.sub(r"<script[^>]*>\s*</script>", "", body)
+    body = re.sub(r"<script[^>]*>.*?</script>", "", body, flags=re.S)
 
-    def repl(mm):
+    def href_repl(mm):
         href = mm.group(1)
         if href.startswith("#") or "://" in href or href.startswith("javascript:"):
             return mm.group(0)
+        ch = re.match(r"ch(\d+)\.html(?:#.*)?$", href)
+        if ch:
+            n = str(int(ch.group(1)))
+            return 'href="#chapter-%s" data-chapter="%s"' % (n, n)
+        if href == "index.html":
+            return 'href="#home" data-home="1"'
         if href.endswith(".html") or ".html#" in href:
-            return 'href="' + PAGES + href + '" target="_blank"'
+            return 'href="' + PAGES_ROOT + href + '" target="_blank" rel="noopener"'
         return mm.group(0)
 
-    return re.sub(r'href="([^"]+)"', repl, body)
+    body = re.sub(r'href="([^"]+)"', href_repl, body)
+
+    if rewrite_assets:
+        def src_repl(mm):
+            val = mm.group(1)
+            if "://" in val:
+                return mm.group(0)
+            if val.startswith("../"):
+                val = val[3:]
+            elif val.startswith("./"):
+                val = val[2:]
+            else:
+                return mm.group(0)
+            return 'src="' + PAGES_ROOT + val + '"'
+        body = re.sub(r'src="([^"]+)"', src_repl, body)
+    return body
+
+
+def split_home_body():
+    """返回 (持久顶栏, 门户正文)；顶栏在章节视图中保持不动。"""
+    try:
+        src = read(TEXTBOOK)
+    except Exception:
+        return "", "<section class='hero'><div class='wrap'><span class='kicker'>DIGITAL TEXTBOOK</span>" \
+               "<h1>信息系统分析与设计（智能体实战版）</h1><p>《信息系统分析与设计》配套数字教材。</p></div></section>"
+    body = clean_html(src)
+    hm = re.search(r'<header class="topbar"[^>]*>[\s\S]*?</header>', body)
+    header = hm.group(0) if hm else ""
+    return header, body.replace(header, "", 1) if header else body
+
+
+def fetch_chapter(n):
+    """优先本地章节；缺失章节从 Pages 拉取，保证九章都能在同一壳内阅读。"""
+    local = os.path.join(os.path.dirname(TEXTBOOK), "ch%02d.html" % n)
+    if os.path.exists(local):
+        src = read(local)
+    else:
+        try:
+            p = subprocess.run(
+                ["curl", "-sS", "--ssl-no-revoke", "-m", "30", PAGES_ROOT + "ch%02d.html" % n],
+                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45
+            )
+            src = p.stdout or ""
+        except Exception:
+            src = ""
+    body = clean_html(src)
+    body = re.sub(r'<header class="topbar"[^>]*>[\s\S]*?</header>', "", body)
+    return body
+
+
+def build_chapters():
+    out = {}
+    for n in range(1, 10):
+        out[str(n)] = fetch_chapter(n)
+    return out
 
 
 CHAPTER_TITLES = {
@@ -123,7 +179,9 @@ if os.path.isdir(os.path.dirname(INDEX_PATH)):
 knowledge_script = "window.ISAD_KNOWLEDGE_INDEX = " + json.dumps(knowledge_index, ensure_ascii=False).replace("</", "<\\/") + ";"
 
 
-real_body = clean_textbook_body()
+topbar_html, real_body = split_home_body()
+chapters = build_chapters()
+chapter_script = "window.ISAD_CHAPTERS = " + json.dumps(chapters, ensure_ascii=False).replace("</", "<\\/") + ";"
 try:
     real_app_js = read(REAL_APP)
 except Exception:
@@ -225,7 +283,7 @@ DEMO_HTML = r"""
         <div class="cf-demo-btns"><button type="button" onclick="CFDemo.seed()">装载互动数据</button><button type="button" class="g" id="cfFailBtn" onclick="CFDemo.toggleFail()">模拟断网：关</button></div></div>
       <div class="cf-demo-row"><b>③ 教师身份 A3</b>
         <div class="cf-demo-btns"><button type="button" onclick="CFDemo.checkCode('wrong')">试错误口令</button><button type="button" class="g" onclick="CFDemo.checkCode('isad-teacher-2026')">试正确口令</button></div></div>
-      <p class="cf-demo-tip">本地离线演示：云端数据由 localStorage 模拟，不访问、不写入线上生产云端。交互逻辑来自交付源码。</p>
+      <p class="cf-demo-tip">身份演示：学生 2503408001 / 张三；教师 T0001 + 口令 isad-teacher-2026。云端数据由 localStorage 模拟，不访问生产云端。</p>
       <div class="cf-demo-btns"><button type="button" class="g" onclick="CFDemo.resetAll()">清空演示数据并刷新</button></div>
     </div>
   </aside>
@@ -577,7 +635,7 @@ DEMO_JS = r"""
     toast('教师口令「'+code+'」校验结果：'+(ok?'通过 ✓':'拒绝 ✗'),ok?'ok':'warn');
   };
   window.CFDemo.resetAll=function(){
-    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
+    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
     location.reload();
   };
 })();
@@ -666,6 +724,105 @@ FUN_JS = r"""
 })();
 """
 
+# 教材壳：章节在同一页面内切换，顶栏 / 悬浮 AI / 快捷入口全程保留
+CHAPTER_CSS = r"""
+/* ===== 教材统一阅读壳 ===== */
+.isd-chapter-view{background:linear-gradient(135deg,var(--bg-1),var(--bg-2));min-height:80vh;padding:20px 0 56px}
+.isd-chapter-view[hidden]{display:none!important}
+.isd-chapter-head{max-width:var(--maxw);margin:0 auto 16px;padding:14px 18px;display:flex;align-items:center;gap:14px;
+  flex-wrap:wrap;background:var(--card);border:1px solid var(--line);border-radius:16px;
+  box-shadow:0 8px 20px rgba(80,76,68,.07);font-size:15px}
+.isd-chapter-head button{border:1px solid var(--teal);background:var(--card);color:#5A7578;border-radius:999px;
+  padding:8px 16px;font:inherit;font-size:14px;font-weight:700;cursor:pointer}
+.isd-chapter-head button:hover{background:var(--light)}
+.isd-chapter-head b{flex:1;font-size:18px;color:var(--dark)}
+.isd-chapter-head em{font-style:normal;color:#7A6738;background:rgba(191,165,112,.14);
+  border-radius:999px;padding:5px 12px;font-size:13px}
+#isdChapterBody{max-width:var(--maxw);margin:0 auto}
+#isdChapterBody .doc{display:grid;grid-template-columns:230px 1fr;gap:20px;align-items:start}
+#isdChapterBody .side{background:var(--card)!important;border-color:var(--line)!important;border-radius:18px!important;
+  top:122px;height:auto;max-height:calc(100vh - 150px);overflow:auto;padding:12px 10px!important}
+#isdChapterBody .content{background:var(--card)!important;border:1px solid var(--line)!important;
+  border-radius:20px!important;padding:26px 30px 40px!important;box-shadow:0 10px 26px rgba(80,76,68,.06)!important}
+#isdChapterBody h1{font-size:30px!important;color:var(--dark)!important;line-height:1.45}
+#isdChapterBody h2,#isdChapterBody h3{color:var(--dark)!important;font-size:21px!important;line-height:1.55}
+#isdChapterBody p,#isdChapterBody li{font-size:17px!important;line-height:1.95}
+#isdChapterBody .casebox,#isdChapterBody .readbox,#isdChapterBody .goal{background:var(--light)!important;
+  border-color:var(--line)!important;border-radius:14px!important}
+@media (max-width:900px){
+  #isdChapterBody .doc{grid-template-columns:1fr}
+  #isdChapterBody .side{position:static;max-height:none}
+  #isdChapterBody .content{padding:20px 18px 30px!important}
+}
+"""
+
+SHELL_JS = r"""
+(function(){
+  var chapters = window.ISAD_CHAPTERS || {};
+  var idx = window.ISAD_KNOWLEDGE_INDEX || [];
+  function el(id){ return document.getElementById(id); }
+  function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function titleOf(n){
+    for(var i=0;i<idx.length;i++){ if(String(idx[i].no) === String(n)) return idx[i].title || ("第" + n + "章"); }
+    return "第" + n + "章";
+  }
+  function fallback(n){
+    var e = null;
+    for(var i=0;i<idx.length;i++){ if(String(idx[i].no) === String(n)){ e = idx[i]; break; } }
+    if(!e) return "<main class='content'><h1>第" + esc(n) + "章</h1><p>本章内容正在载入。</p></main>";
+    var secs = (e.sections || []).map(function(s){ return "<li>" + esc(s) + "</li>"; }).join("");
+    var terms = (e.terms || []).slice(0,8).map(function(t){ return "<li><b>" + esc(t.word) + "</b>：" + esc(t.def) + "</li>"; }).join("");
+    return "<main class='content'><h1>" + esc(e.title) + "</h1><p>" + esc(e.summary) + "</p>" +
+      "<h3>本节要点</h3><ul>" + secs + "</ul><h3>核心术语</h3><ul>" + terms + "</ul></main>";
+  }
+  function showChapter(n){
+    n = String(n || "");
+    var home = el("isdHome"), view = el("isdChapterView"), body = el("isdChapterBody"), title = el("isdChapterTitle");
+    if(!home || !view || !body) return;
+    home.hidden = true; view.hidden = false;
+    body.innerHTML = chapters[n] || fallback(n);
+    if(title) title.textContent = titleOf(n);
+    if(window.ISADClassroom && window.ISADClassroom.onChapter) window.ISADClassroom.onChapter(n);
+    if(window.scrollTo) { try { window.scrollTo(0,0); } catch(e2){} }
+    window.ISADView.current = n;
+  }
+  function showHome(){
+    var home = el("isdHome"), view = el("isdChapterView");
+    if(home) home.hidden = false;
+    if(view) view.hidden = true;
+    if(window.ISADClassroom && window.ISADClassroom.onChapter) window.ISADClassroom.onChapter(0);
+    window.ISADView.current = 0;
+  }
+  function route(){
+    var h = String((window.location && window.location.hash) || "");
+    var m = h.match(/^#chapter-(\d+)/);
+    if(m) showChapter(m[1]); else showHome();
+  }
+  window.ISADView = { showChapter:showChapter, showHome:showHome, route:route, current:0 };
+  document.addEventListener("click", function(e){
+    var target = e && e.target;
+    if(!target || !target.closest) return;
+    var c = target.closest("[data-chapter]");
+    if(c){ if(e.preventDefault) e.preventDefault(); showChapter(c.getAttribute("data-chapter")); return; }
+    var h = target.closest("[data-home]");
+    if(h){ if(e.preventDefault) e.preventDefault(); showHome(); }
+  });
+  window.addEventListener("hashchange", route);
+  route();
+})();
+"""
+
+CHAPTER_VIEW_HTML = r"""
+<section class="isd-chapter-view" id="isdChapterView" hidden>
+  <div class="isd-chapter-head">
+    <button type="button" onclick="ISADView.showHome()">← 返回教材门户</button>
+    <b id="isdChapterTitle">章节阅读</b>
+    <em>AI 助学 · 快捷入口全程可用</em>
+  </div>
+  <div id="isdChapterBody"></div>
+</section>
+"""
+
 html = """<!doctype html>
 <html lang="zh-CN">
 <head>
@@ -690,10 +847,21 @@ html = """<!doctype html>
 <style>
 %s
 </style>
+<style>
+%s
+</style>
 </head>
 <body>
 %s
+<div id="isdHome">%s</div>
 %s
+%s
+<script>
+%s
+</script>
+<script>
+%s
+</script>
 <script>
 %s
 </script>
@@ -714,10 +882,10 @@ html = """<!doctype html>
 </script>
 </body>
 </html>
-""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS, classroom_css,
-       real_body, DEMO_HTML,
+""" % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS, classroom_css, CHAPTER_CSS,
+       topbar_html, real_body, CHAPTER_VIEW_HTML, DEMO_HTML,
        MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS,
-       knowledge_script, classroom_js)
+       knowledge_script, chapter_script, classroom_js, SHELL_JS)
 
 out = os.path.join(HERE, "ClassFlow-交互演示.html")
 with io.open(out, "w", encoding="utf-8") as f:
