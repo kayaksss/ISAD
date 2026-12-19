@@ -2,6 +2,16 @@
 
 > 项目：ClassFlow 优化与完善（学号 [学号]）　格式：日期 + 类型 + 改动 + 验证
 
+## [1.3.0] - 2026-12-18
+
+### fix 统一教材体验与可信身份
+- 改动文件：`05-实施成果/build_demo.py`、`ClassFlow-交互演示.html`、`classflow-classroom.js`、`classflow-classroom.css`、`tests/demo-harness.js` 及输出、README、现场演示脚本
+- 改动原因：体验反馈指出章节仍跳到原版 Pages 导致风格断裂、AI 助手只在一个面板里、功能入口藏在工具坞、身份可随意切换存在学生冒充教师风险
+- 改动内容：九章正文内联到同一页面壳并在壳内切换；AI 助学悬浮球门户/章节常驻；顶栏下方新增始终可见的快捷入口条；学生身份改为学号+实名名单核验、教师身份改为工号+口令核验，核验后锁定且学生不可切换教师；学习地图/AI 结果改为同页章节跳转；教师操作增加角色守卫
+- 验证命令：`python -m py_compile build_demo.py`、`node --check classflow-classroom.js`、`python build_demo.py`、`node tests/demo-harness.js`、`node tests/run-tests.js`
+- 验证结果：8 段内联脚本全部执行，新增九章内联/同页跳转/AI 免身份打开/身份防冒充/身份锁定断言全部通过；30/30 原测试仍通过
+- 边界：身份核验仍是本地演示态，不替代服务端鉴权；教师演示口令只用于本地核验测试
+
 ## [1.2.0] - 2026-12-18
 
 ### feat 学生中心课堂增强（P4 闭环 / 四个痛点全部解决）
