@@ -91,11 +91,47 @@ assert("学习贴士可切换", (function(){
   global.ISADFun.nextTip(); return el.textContent !== before && el.textContent.length > 0;
 })());
 assert("教材知识索引已生成", Array.isArray(global.ISAD_KNOWLEDGE_INDEX) && global.ISAD_KNOWLEDGE_INDEX.length === 9);
+assert("九章正文已内联到同一页面壳", !!(global.ISAD_CHAPTERS && Object.keys(global.ISAD_CHAPTERS).length === 9 &&
+  Object.keys(global.ISAD_CHAPTERS).every(function(k){ return global.ISAD_CHAPTERS[k] && global.ISAD_CHAPTERS[k].length > 100; })));
+assert("教材壳章节切换模块已加载", !!(global.ISADView && global.ISADView.showChapter && global.ISADView.showHome));
 assert("课堂增强模块已加载", !!global.ISADClassroom);
 assert("AI 助学检索可用", !!(global.ISADClassroom && global.ISADClassroom.searchKnowledge("RAG").length > 0));
-assert("身份入口可提交", (function(){
-  document.getElementById("isdName").value = "演示学生";
-  return !!(global.ISADClassroom && global.ISADClassroom.submitIdentity());
+assert("AI 助学无需身份即可打开", !!(global.ISADClassroom && global.ISADClassroom.openPanel("isdAIPanel")));
+assert("学习地图无需身份即可打开", !!(global.ISADClassroom && global.ISADClassroom.openPanel("isdMapPanel")));
+assert("学生学号不能进入教师端", (function(){
+  global.ISADClassroom.pickRole("teacher");
+  document.getElementById("isdName").value = "张三";
+  document.getElementById("isdSid").value = "2503408001";
+  document.getElementById("isdCode").value = "isad-teacher-2026";
+  return global.ISADClassroom.submitIdentity() === false;
+})());
+assert("错误教师口令被拒绝", (function(){
+  document.getElementById("isdSid").value = "T0001";
+  document.getElementById("isdCode").value = "wrong";
+  return global.ISADClassroom.submitIdentity() === false;
+})());
+assert("学生学号+实名核验通过", (function(){
+  global.ISADClassroom.pickRole("student");
+  document.getElementById("isdName").value = "张三";
+  document.getElementById("isdSid").value = "2503408001";
+  return global.ISADClassroom.submitIdentity() === true;
+})());
+assert("学生身份锁定不可切换为教师", (function(){
+  var before = global.ISADClassroom._state().identity.role;
+  var picked = global.ISADClassroom.pickRole("teacher");
+  var switched = global.ISADClassroom.switchRole();
+  return before === "student" && picked === false && switched === false &&
+    global.ISADClassroom._state().identity.role === "student";
+})());
+assert("教师工号+口令核验通过", (function(){
+  var st = global.ISADClassroom._state();
+  st.identity = null;
+  global.ISADClassroom.pickRole("teacher");
+  document.getElementById("isdName").value = "演示教师";
+  document.getElementById("isdSid").value = "T0001";
+  document.getElementById("isdCode").value = "isad-teacher-2026";
+  return global.ISADClassroom.submitIdentity() === true &&
+    global.ISADClassroom._state().identity.role === "teacher";
 })());
 assert("随堂闯关可作答", (function(){
   global.ISADClassroom.answerQuiz(0);
@@ -103,7 +139,7 @@ assert("随堂闯关可作答", (function(){
 })());
 assert("课堂数据补丁可生成", (function(){
   var p = global.ISADClassroom.buildPatch();
-  return !!(p && p.字段口径 && p.字段口径.length > 0 && p.文件);
+  return !!(p && p.字段口径 && p.字段口径.length > 0 && p.文件 && p.身份核验.indexOf("工号") > -1);
 })());
 assert("A3 正确口令通过", !!(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("isad-teacher-2026")));
 assert("A3 错误口令拒绝", !(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("wrong")));
