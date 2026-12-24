@@ -240,6 +240,59 @@ assert("入仓补丁包含班级码、公告与作业提交", (function(){
   return !!(p.班级码 === "ISAD-2026" && p.课堂公告.length > 0 && p.课堂作业.length > 0 && p.作业提交.length > 0);
 })());
 
+/* ===== v1.5 新增：教师班级管理 / 名单导入 / 课前请假 / 动态密码签到 ===== */
+var SIGN_CODE = "";
+assert("教师可打开我的班级并看到名单导入与签到发布入口", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var b = document.getElementById("isdClassBody").innerHTML;
+  return b.indexOf("导入课程名单") > -1 && b.indexOf("发布动态签到密码") > -1 &&
+    b.indexOf("点击") > -1 && html.indexOf('id="isdSignModal"') > -1;
+})());
+assert("学生同样可打开我的班级（权限互斥已修复）", (function(){
+  if(!loginStudent("ISAD-2026")) return false;
+  if(!C.openPanel("isdClassPanel")) return false;
+  return document.getElementById("isdClassBody").innerHTML.indexOf("仅教师身份可见") < 0 &&
+    document.getElementById("isdClassBody").innerHTML.indexOf("你所在的班级") > -1;
+})());
+assert("教师粘贴 CSV 导入课程名单并同步 ClassFlow 名单", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  setField("isdRosterText", "序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,图书馆学\n3,2503408011,周敏,档案学");
+  if(!C.importClassRoster()) return false;
+  var ms = C._state().classes["ISAD-2026"].members || [];
+  var roster = global.ClassFlow.getRoster();
+  return ms.length >= 3 && roster.学生.some(function(s){ return String(s.学号) === "2503408011"; });
+})());
+assert("教师点击学生姓名可提前登记请假并更新出勤统计", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  if(!C.setAttendance("2503408002", "请假")) return false;
+  return C._state().attendance["2503408002"].status === "请假" &&
+    document.getElementById("isdClassBody").innerHTML.indexOf("免签到") > -1;
+})());
+assert("教师发布动态签到密码，学生登录即收到签到弹窗", (function(){
+  if(!loginTeacher()) return false;
+  if(!C.publishSignin()) return false;
+  SIGN_CODE = C._state().signin["ISAD-2026"].code;
+  if(!/^\d{4}$/.test(SIGN_CODE)) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  return document.getElementById("isdSignModal").hidden === false &&
+    document.getElementById("isdSignMeta").textContent.indexOf("ISAD-2026") > -1;
+})());
+assert("学生输错签到密码弹窗内报错，输对密码完成签到", (function(){
+  setField("isdSignInput", "0000");
+  if(C.submitSignin() !== false ||
+    document.getElementById("isdSignError").textContent.indexOf("密码不正确") < 0) return false;
+  setField("isdSignInput", SIGN_CODE);
+  var ok = C.submitSignin() === true;
+  var rec = C._state().signin["ISAD-2026"].records["2503408001"];
+  return ok && document.getElementById("isdSignModal").hidden === true && !!rec;
+})());
+assert("入仓补丁包含课堂签到记录且不含明文动态密码", (function(){
+  var p = C.buildPatch();
+  var txt = JSON.stringify(p);
+  return p.课堂签到.length > 0 && txt.indexOf(SIGN_CODE) < 0 &&
+    Object.keys(p.课堂签到[0].签到记录 || {}).length > 0;
+})());
+
 /* 验证 mock 云端数据库链路 */
 if (global.WorkBuddyCloud && global.WorkBuddyCloud.createWorkBuddyCloud){
   var client = global.WorkBuddyCloud.createWorkBuddyCloud({});
