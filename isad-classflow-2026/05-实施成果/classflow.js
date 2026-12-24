@@ -602,7 +602,7 @@
       else if(a === "rebind") saveToRepo(true);  /* 本地目录备用路径 */
       else if(a === "send"){
         var input = byId("cfDanmakuText");
-        if(input && input.value.trim()){ shoot(input.value.trim(), state.dmColor); input.value = ""; input.focus(); }
+        if(input && input.value.trim()){ submitDanmaku(input.value.trim(), state.dmColor); input.value = ""; input.focus(); }
         else toast("请输入弹幕内容", "warn");
       }
       else if(a === "stop"){
@@ -1182,6 +1182,12 @@
     if(input) input.style.color = color;
     return true;
   }
+  /* v1.6：课堂弹幕署名入口，委托给 ISADClassroom/ISADLive 记录身份与活跃度；
+     未加载课堂模块或处于独立 ClassFlow 工具时，回退为本机飞屏 */
+  function submitDanmaku(text, color){
+    if(window.ISADLive && window.ISADLive.sendDanmaku) return window.ISADLive.sendDanmaku(text, color);
+    return shoot(text, color);
+  }
   function shoot(text, color){
     var layer = byId("cfDanmaku");
     if(!layer || layer.hidden || !text) return;
@@ -1233,7 +1239,7 @@
       return '<button type="button" class="cf-dm-emoji-btn" data-dm-emoji="' + e + '" title="插入 ' + e + '">' + e + '</button>';
     }).join("");
     var body =
-      '<p class="cf-sub">弹幕仅在本机显示，不上传、不共享。可自选高对比文字颜色与 emoji，浅色页面也清晰可读。</p>' +
+      '<p class="cf-sub">已核验身份发送的弹幕会署名（姓名 + 学号）并计入课堂活跃度，仅本班教师可见统计；未核验身份仅在本机显示。可自选高对比文字颜色与 emoji。</p>' +
       '<div class="cf-dm-pick"><span>弹幕颜色</span><div class="cf-dm-color" id="cfDmColor">' + swatches + '</div></div>' +
       '<label class="cf-field"><span>弹幕内容</span><input id="cfDanmakuText" type="text" maxlength="80" placeholder="例如：这道题我选 B，对吗？💡"></label>' +
       '<div class="cf-dm-pick"><span>常用 emoji</span><div class="cf-dm-emoji" id="cfDmEmoji">' + emojis + '</div></div>';
@@ -1248,7 +1254,7 @@
       f.addEventListener("keydown", function(e){
         if(e.key === "Enter"){
           e.preventDefault();
-          if(f.value.trim()){ shoot(f.value.trim(), state.dmColor); f.value = ""; f.focus(); }
+          if(f.value.trim()){ submitDanmaku(f.value.trim(), state.dmColor); f.value = ""; f.focus(); }
           else toast("请输入弹幕内容", "warn");
         }
       });
