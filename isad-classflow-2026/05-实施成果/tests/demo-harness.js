@@ -12,19 +12,26 @@ console.log("提取脚本段数:", scripts.length, "| 各段长度:", scripts.ma
 var listeners = {};
 function El(){
   this.children = []; this.childNodes = []; this.style = {}; this.attrs = {}; this.dataset = {};
+  this.parentNode = null;
   this.classList = { add:function(){}, remove:function(){}, toggle:function(){}, contains:function(){return false;} };
   this.innerHTML = ""; this.textContent = ""; this.value = ""; this.hidden = false;
 }
-El.prototype.appendChild = function(c){ this.children.push(c); return c; };
+El.prototype.appendChild = function(c){ this.children.push(c); c.parentNode = this; return c; };
+El.prototype.replaceChild = function(n, o){
+  var i = this.children.indexOf(o);
+  if(i >= 0) this.children[i] = n; else this.children.push(n);
+  n.parentNode = this; return o;
+};
 El.prototype.setAttribute = function(k,v){ this.attrs[k] = v; return this; };
 El.prototype.getAttribute = function(k){ return this.attrs[k] || null; };
 El.prototype.addEventListener = function(t,f){ (listeners[t] = listeners[t] || []).push(f); };
-El.prototype.querySelector = function(){ return null; };
+El.prototype.querySelector = function(){ var x = new El(); x.parentNode = this; return x; };
 El.prototype.querySelectorAll = function(){ return []; };
 El.prototype.scrollIntoView = function(){};
 El.prototype.closest = function(){ return null; };
 El.prototype.focus = function(){};
 El.prototype.remove = function(){};
+El.prototype.cloneNode = function(){ return new El(); };
 El.prototype.insertAdjacentHTML = function(){};
 
 var body = new El(); var head = new El();
@@ -65,7 +72,7 @@ global.navigator = { userAgent: "node" };
 global.location = { hash: "", href: "file:///demo" };
 if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
 global.fetch = function(){ return Promise.reject(new Error("offline")); };
-global.setInterval = global.setInterval || function(){ return 0; };
+global.setInterval = function(){ return 0; };
 global.clearInterval = global.clearInterval || function(){};
 global.setTimeout = global.setTimeout || function(f){ return 0; };
 global.XMLHttpRequest = function(){};
@@ -143,6 +150,86 @@ assert("课堂数据补丁可生成", (function(){
 })());
 assert("A3 正确口令通过", !!(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("isad-teacher-2026")));
 assert("A3 错误口令拒绝", !(global.ClassFlowCloud && global.ClassFlowCloud.checkTeacherCode("wrong")));
+
+/* ===== v1.4 新增：无 404 内联专题页 / 班级码 / 公告弹窗 / 作业文件 / 弹幕配色 ===== */
+var C = global.ISADClassroom;
+function setField(id, v){ var n = document.getElementById(id); if(n) n.value = v; }
+function loginTeacher(){
+  C._state().identity = null;
+  C.pickRole("teacher");
+  setField("isdName", "演示教师"); setField("isdSid", "T0001"); setField("isdCode", "isad-teacher-2026");
+  return C.submitIdentity();
+}
+function loginStudent(code){
+  C._state().identity = null;
+  C.pickRole("student");
+  setField("isdName", "张三"); setField("isdSid", "2503408001"); setField("isdClassCode", code || "ISAD-2026");
+  return C.submitIdentity();
+}
+assert("三个教材专题页已内联进统一壳", !!(global.ISAD_PAGES &&
+  ["lab","packs","redesign"].every(function(k){ return global.ISAD_PAGES[k] && global.ISAD_PAGES[k].length > 300; })));
+assert("壳内切换到实验环境专题页", (function(){
+  global.ISADView.showPage("lab");
+  return global.ISADView.current === "page:lab";
+})());
+assert("页面不再含仓库根 404 教材链接", html.indexOf('href="https://kayaksss.github.io/ISAD/课程实验环境.html"') < 0 &&
+  html.indexOf('href="https://kayaksss.github.io/ISAD/../pages/appendix.html"') < 0);
+assert("弹幕高对比颜色可设置", (function(){
+  return global.ClassFlow.setDanmakuColor("#7D4E49") && global.ClassFlow.getDanmakuColor() === "#7D4E49";
+})());
+assert("弹幕颜色板与 emoji 面板已内置", html.indexOf('id="cfDmColor"') > -1 &&
+  html.indexOf('id="cfDmEmoji"') > -1 && html.indexOf('data-dm-emoji=') > -1 && html.indexOf('"🎉"') > -1);
+assert("弹幕入口可打开", C.openDanmakuPanel() === true);
+assert("错误班级码时学生被拒绝", (function(){
+  return loginStudent("WRONG-CODE") === false;
+})());
+assert("学生凭班级码加入并登记到本班成员", (function(){
+  if(!loginStudent("ISAD-2026")) return false;
+  var cls = C._state().classes["ISAD-2026"];
+  return C._state().identity.classCode === "ISAD-2026" && cls &&
+    cls.members.some(function(m){ return m.sid === "2503408001" && m.name === "张三"; });
+})());
+assert("教师身份自动绑定同一班级码", (function(){
+  return loginTeacher() && C._state().identity.classCode === "ISAD-2026";
+})());
+assert("教师发布公告，学生登录后自动弹窗提醒", (function(){
+  setField("isdNoticeTitle", "第 3 章课前预习"); setField("isdNoticeBody", "请完成用例图预习并带问题进课堂。");
+  if(!C.publishNotice()) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  var modal = document.getElementById("isdNoticeModal");
+  return modal.hidden === false && document.getElementById("isdNoticeModalTitle").textContent === "第 3 章课前预习";
+})());
+assert("学生确认公告后未读数归零", (function(){
+  C.ackNotice();
+  return C.countUnread() === 0;
+})());
+assert("教师发布作业并支持多格式文件提交与批阅", (function(){
+  if(!loginTeacher()) return false;
+  setField("isdAssignTitle", "第 3 章用例图练习"); setField("isdAssignDesc", "提交分析文档"); setField("isdAssignDue", "2026-12-30");
+  if(!C.publishAssignment()) return false;
+  var a = C._state().assignments[0];
+  if(!loginStudent("ISAD-2026")) return false;
+  var input = document.getElementById("isdFile_" + a.id);
+  input.files = [
+    { name:"用例分析.docx", size:2048 },
+    { name:"diagram.png", size:4096 },
+    { name:"main.py", size:512 },
+    { name:"lecture.mp4", size:1048576 },
+    { name:"virus.exe", size:1024 }
+  ];
+  setField("isdNote_" + a.id, "已完成第 3 章练习");
+  if(!C.submitAssignment(a.id)) return false;
+  var sub = C._state().submissions[0];
+  var kinds = (sub.files || []).map(function(f){ return f.kind; }).join(",");
+  if(kinds !== "word,image,code,video") return false;
+  if(!loginTeacher()) return false;
+  setField("isdGrade_" + sub.id, "95"); setField("isdComment_" + sub.id, "分析清晰");
+  return C.gradeSubmission(sub.id) && C._state().submissions[0].grade === "95";
+})());
+assert("入仓补丁包含班级码、公告与作业提交", (function(){
+  var p = C.buildPatch();
+  return !!(p.班级码 === "ISAD-2026" && p.课堂公告.length > 0 && p.课堂作业.length > 0 && p.作业提交.length > 0);
+})());
 
 /* 验证 mock 云端数据库链路 */
 if (global.WorkBuddyCloud && global.WorkBuddyCloud.createWorkBuddyCloud){
