@@ -228,6 +228,7 @@ cloud_js = read(os.path.join(HERE, "classflow-cloud.js"))
 enhance_css = read(os.path.join(HERE, "classflow-enhance.css"))
 classroom_css = read(os.path.join(HERE, "classflow-classroom.css"))
 classroom_js = read(os.path.join(HERE, "classflow-classroom.js"))
+live_js = read(os.path.join(HERE, "classflow-live.js"))
 try:
     base_css = read(os.path.join(REF, "style.css"))
 except Exception:
@@ -671,8 +672,8 @@ DEMO_JS = r"""
     toast('教师口令「'+code+'」校验结果：'+(ok?'通过 ✓':'拒绝 ✗'),ok?'ok':'warn');
   };
   window.CFDemo.resetAll=function(){
-    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13','isad_classroom_v14','isad_classflow_dm_color_v1'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
-    location.reload();
+    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13','isad_classroom_v14','isad_classroom_shared_v16','isad_classflow_dm_color_v1'].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(e){}
+    if(window.ISADClassroom&&window.ISADClassroom.resetDemo){window.ISADClassroom.resetDemo();}else{location.reload();}
   };
 })();
 var ROSTER_SAMPLE="序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,\n3,2503408001,王五,图书馆学\n4,abc,赵六,档案学\n5,2503408005,孙七,数据科学\n6,2503408006,钱八,信息资源管理";
@@ -952,12 +953,15 @@ html = """<!doctype html>
 <script>
 %s
 </script>
+<script>
+%s
+</script>
 </body>
 </html>
 """ % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS, classroom_css, CHAPTER_CSS,
        topbar_html, real_body, CHAPTER_VIEW_HTML, DEMO_HTML,
        MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS,
-       knowledge_script, chapter_script, page_script, classroom_js, SHELL_JS)
+       knowledge_script, chapter_script, page_script, classroom_js, SHELL_JS, live_js)
 
 out = os.path.join(HERE, "ClassFlow-交互演示.html")
 with io.open(out, "w", encoding="utf-8") as f:
@@ -966,3 +970,89 @@ print("生成:", out)
 print("大小:", os.path.getsize(out), "bytes")
 print("内联: 真实教材body", len(real_body), "| 真实app.js", len(real_app_js),
       "| classflow.js", len(app_js), "| classflow-cloud.js", len(cloud_js), "| style.css", len(base_css))
+
+DUAL_HTML = u"""<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ClassFlow · 教师 / 学生双端同屏联调台</title>
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",system-ui,sans-serif;background:#EDE9E1;color:#3F4A4E}
+.top{height:auto;min-height:64px;padding:10px 18px;display:flex;align-items:center;gap:14px;flex-wrap:wrap;
+  background:#F8F5EE;border-bottom:1px solid #DDD6C9}
+.top h1{font-size:17px;margin:0;color:#3F5B60;letter-spacing:.5px}
+.top .tip{font-size:12px;color:#7A756D;flex:1;min-width:320px;line-height:1.5}
+.top select,.top button{border:1px solid rgba(110,135,142,.4);border-radius:9px;padding:7px 11px;
+  font:inherit;font-size:13px;background:#fff;color:#3F5B60;cursor:pointer}
+.top button.primary{background:#6E878E;color:#fff;border-color:#6E878E;font-weight:700}
+.stage{display:grid;grid-template-columns:1fr 1fr;gap:10px;height:calc(100% - 64px);padding:10px}
+.pane{display:flex;flex-direction:column;min-width:0;height:100%;border:1px solid #DDD6C9;
+  border-radius:14px;overflow:hidden;background:#FCFAF7}
+.pane-head{padding:8px 12px;background:rgba(143,175,166,.16);border-bottom:1px solid #E2DCD1;
+  display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:#3F5B60}
+.pane-head small{font-weight:400;color:#7A756D;font-size:12px}
+.pane iframe{flex:1;width:100%;border:0;background:#fff}
+@media (max-width:960px){.stage{grid-template-columns:1fr;height:auto}.pane{height:78vh}}
+</style>
+</head>
+<body>
+<div class="top">
+  <h1>CLASSFLOW · 双端同屏联调台</h1>
+  <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地课堂数据：发布签到 / 上课 / 发题会即时推给学生端；弹幕 / 举手 / 作答会即时汇总到教师端。课堂活跃度仅教师可见。</span>
+  <label style="font-size:13px;color:#5A7578">学生端身份：
+    <select id="seatSelect" onchange="switchStudent()">
+      <option value="2503408001">2503408001 · 张三</option>
+      <option value="2503408002">2503408002 · 李四</option>
+      <option value="2503408005">2503408005 · 孙七</option>
+      <option value="2503408006">2503408006 · 钱八</option>
+      <option value="2503408011">2503408011 · 周敏</option>
+      <option value="2503408012">2503408012 · 吴桐</option>
+    </select>
+  </label>
+  <button type="button" class="primary" onclick="resetBoth()">重置双端演示数据</button>
+</div>
+<div class="stage">
+  <div class="pane">
+    <div class="pane-head"><span>教师端 · T0001 / 演示教师</span><small>活跃度、弹幕署名、发题、上课下课</small></div>
+    <iframe id="fTeacher" src="ClassFlow-交互演示.html?cfSeat=teacher"></iframe>
+  </div>
+  <div class="pane">
+    <div class="pane-head"><span id="stuLabel">学生端 · 2503408001 / 张三</span><small>签到、弹幕、举手、随堂作答</small></div>
+    <iframe id="fStudent" src="ClassFlow-交互演示.html?cfSeat=student&amp;cfSid=2503408001"></iframe>
+  </div>
+</div>
+<script>
+function studentUrl(sid){ return "ClassFlow-交互演示.html?cfSeat=student&cfSid=" + sid + "&_t=" + Date.now(); }
+function switchStudent(){
+  var sel = document.getElementById("seatSelect");
+  var sid = sel.value, name = sel.options[sel.selectedIndex].text.split("·")[1].trim();
+  document.getElementById("stuLabel").textContent = "学生端 · " + sid + " / " + name;
+  document.getElementById("fStudent").src = studentUrl(sid);
+}
+function resetBoth(){
+  try{
+    ["isad_classroom_shared_v16","isad_classroom_v14","isad_classroom_local_v16",
+     "isad_classflow_roster_v1","cf_mock_db_v1"].forEach(function(k){
+      localStorage.removeItem(k); sessionStorage.removeItem(k);
+    });
+    var ft = document.getElementById("fTeacher"), fs = document.getElementById("fStudent");
+    [ft, fs].forEach(function(f){
+      try{ f.contentWindow.localStorage.removeItem("isad_classroom_shared_v16");
+           f.contentWindow.sessionStorage.removeItem("isad_classroom_local_v16"); }catch(e){}
+    });
+  }catch(e){}
+  var sid = document.getElementById("seatSelect").value;
+  document.getElementById("fTeacher").src = "ClassFlow-交互演示.html?cfSeat=teacher&_t=" + Date.now();
+  document.getElementById("fStudent").src = studentUrl(sid);
+}
+</script>
+</body>
+</html>
+"""
+dual_out = os.path.join(HERE, "ClassFlow-双端联调台.html")
+with io.open(dual_out, "w", encoding="utf-8") as f:
+    f.write(DUAL_HTML)
+print("生成:", dual_out)
+print("大小:", os.path.getsize(dual_out), "bytes")
