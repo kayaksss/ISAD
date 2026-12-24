@@ -1,0 +1,614 @@
+/* ===========================================================
+   ClassFlow v1.6 · 课堂实时联动与过程性归档模块
+   弹幕署名 / 活跃度（仅教师可见）/ 教师现场发题 / 上课下课 / 每节课归档
+   依赖：window.ISADClassroom（状态分层与同步）、window.ClassFlow（飞屏弹幕）
+   边界：本地演示态；跨设备真实实时与服务端持久化需接入后端与对象存储
+   =========================================================== */
+(function(){
+  "use strict";
+
+  var ALLOW_EXT = ("doc docx pdf ppt pptx pps ppsx mp3 wav m4a aac ogg flac mp4 mov webm avi mkv " +
+    "txt md markdown csv json xml py js ts jsx tsx java c cpp cc h hpp cs go rs php rb sql sh bat html css scss " +
+    "png jpg jpeg gif webp bmp svg zip rar 7z").split(" ");
+
+  function C(){ return window.ISADClassroom; }
+  function st(){ return C() ? C()._state() : null; }
+  function sv(){ return C() && C()._save ? C()._save() : false; }
+  function el(id){ return document.getElementById(id); }
+  function hidden(node, on){ if(node) node.hidden = !!on; }
+  function val(id){ var n = el(id); return n && n.value ? String(n.value).trim() : ""; }
+  function setVal(id, v){ var n = el(id); if(n) n.value = v; }
+  function now(){ try { return new Date().toISOString(); } catch(e){ return ""; } }
+  function uid(p){ return (p || "id") + Date.now() + Math.floor(Math.random() * 10000); }
+  function esc(s){
+    return String(s == null ? "" : s)
+      .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+      .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+  }
+  function sizeText(n){
+    n = Number(n) || 0;
+    if(n < 1024) return n + " B";
+    if(n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
+  function toast(msg, level){
+    if(window.ClassFlow && window.ClassFlow.__toast){ window.ClassFlow.__toast(msg, level); return; }
+    var t = el("isdToast");
+    if(t){ t.textContent = msg; t.className = "cf-toast show " + (level || ""); setTimeout(function(){ t.className = "cf-toast"; }, 2600); }
+  }
+  function role(){ var s = st(); return s && s.identity ? s.identity.role : ""; }
+  function myClass(){ var s = st(); return s && s.identity && s.identity.classCode ? s.classes[s.identity.classCode] : null; }
+  function inClass(rec){
+    var s = st(), code = s && s.identity && s.identity.classCode;
+    return !code || !rec || rec.classCode === code;
+  }
+  function needRole(want, what){
+    if(role() !== want){ toast(what + "仅" + (want === "teacher" ? "教师" : "学生") + "身份可用", "warn"); return false; }
+    return true;
+  }
+  function signRec(cc, sid){
+    var s = st(), t = s && s.signin && s.signin[cc];
+    return t && t.records ? t.records[sid] : null;
+  }
+  function attStatus(sid){
+    var s = st();
+    return s && s.attendance && s.attendance[sid] ? s.attendance[sid].status : "正常";
+  }
+  function fly(text, color){
+    if(window.ClassFlow && window.ClassFlow.shootDanmaku) window.ClassFlow.shootDanmaku(text, color);
+  }
+
+  /* ---------- 1. 弹幕署名：发送者姓名与学号随弹幕记录保存 ---------- */
+  function sendDanmaku(text, color){
+    text = String(text || "").trim();
+    if(!text) return false;
+    var s = st(), id = s && s.identity, c = color || "#2F4F58";
+    if(id && id.role === "student"){
+      if(!Array.isArray(s.danmaku)) s.danmaku = [];
+      s.danmaku.unshift({
+        id:uid("dm"), sid:id.sid, name:id.name, classCode:id.classCode,
+        course:id.course, className:id.className, text:text, color:c, time:now(),
+        lessonId:(s.lesson && s.lesson.status === "on") ? s.lesson.id : ""
+      });
+      if(s.danmaku.length > 600) s.danmaku.length = 600;
+      sv();
+      fly("【" + id.name + "】" + text, c);
+      renderDanmakuLog(); renderActivity();
+      toast("弹幕已署名发送，教师端可见");
+      return true;
+    }
+    fly(text, c);
+    if(id && id.role === "teacher") toast("教师弹幕不计入学生活跃度", "warn");
+    else toast("未核验身份：弹幕仅本机显示，不计入课堂活跃度", "warn");
+    return true;
+  }
+
+  /* ---------- 2. 活跃度：仅教师可见的统计口径 ---------- */
+  function inLesson(rec, lesson){
+    if(!lesson || lesson.status !== "on") return true;
+    if(rec.lessonId) return rec.lessonId === lesson.id;
+    var t = rec.time || "";
+    return !t || t >= lesson.startedAt;
+  }
+  function activityOf(sid, lesson){
+    var s = st(), cc = s && s.identity ? s.identity.classCode : "";
+    function cnt(list, extra){
+      return (list || []).filter(function(r){
+        return r && r.sid === sid && (!cc || !r.classCode || r.classCode === cc) && (!extra || extra(r));
+      }).length;
+    }
+    var dm = cnt(s.danmaku, function(r){ return inLesson(r, lesson); });
+    var hand = cnt(s.hands, function(r){ return inLesson(r, lesson); });
+    var q = cnt(s.questions, function(r){ return inLesson(r, lesson); });
+    var ans = cnt(s.taskAnswers, function(r){ return inLesson(r, lesson); });
+    var sub = cnt(s.submissions);
+    return { sid:sid, danmaku:dm, hands:hand, questions:q, answers:ans, submissions:sub,
+      score:dm * 1 + hand * 2 + q * 2 + ans * 2 };
+  }
+  function activityRows(lesson){
+    var s = st(), c = myClass(), rows = [], seen = {};
+    var ms = (c && c.members) || [];
+    ms.forEach(function(m){
+      seen[m.sid] = true;
+      rows.push({ sid:m.sid, name:m.name, a:activityOf(m.sid, lesson),
+        att:attStatus(m.sid), signed:!!signRec(c.code, m.sid) });
+    });
+    (s && s.hands || []).concat(s && s.questions || [], s && s.danmaku || [], s && s.taskAnswers || [])
+      .forEach(function(r){
+        if(r && r.sid && r.classCode === (c && c.code) && !seen[r.sid]){
+          seen[r.sid] = true;
+          rows.push({ sid:r.sid, name:r.name || "学生", a:activityOf(r.sid, lesson),
+            att:attStatus(r.sid), signed:!!signRec(c && c.code, r.sid) });
+        }
+      });
+    rows.sort(function(x, y){ return y.a.score - x.a.score; });
+    return rows;
+  }
+  function renderActivity(){
+    var box = el("isdActivityBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">课堂活跃度仅教师身份可见，学生端不提供该数据与入口。</div>';
+      return;
+    }
+    var s = st(), c = myClass(), rows = activityRows(s && s.lesson && s.lesson.status === "on" ? s.lesson : null);
+    var dms = (s.danmaku || []).filter(inClass);
+    box.innerHTML =
+      '<p class="isd-map-key">统计范围：班级 <b>' + esc(c ? c.code : "未建班") +
+      '</b>。口径：弹幕 ×1 + 举手 ×2 + 提问 ×2 + 随堂作答 ×2。' +
+      '<b>该统计仅教师可见</b>，学生端无法打开或读取。</p>' +
+      '<div class="isd-stat-row"><span>弹幕 <b>' + dms.length + '</b></span>' +
+      '<span>举手 <b>' + (s.hands || []).filter(inClass).length + '</b></span>' +
+      '<span>提问 <b>' + (s.questions || []).filter(inClass).length + '</b></span>' +
+      '<span>随堂作答 <b>' + (s.taskAnswers || []).filter(inClass).length + '</b></span></div>' +
+      (rows.length ? '<table class="isd-act-table"><thead><tr><th>排名</th><th>学生</th><th>弹幕</th>' +
+        '<th>举手</th><th>提问</th><th>作答</th><th>活跃分</th><th>考勤</th></tr></thead><tbody>' +
+        rows.map(function(r, i){
+          return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td>' +
+            '<td>' + r.a.danmaku + '</td><td>' + r.a.hands + '</td><td>' + r.a.questions + '</td>' +
+            '<td>' + r.a.answers + '</td><td><b class="isd-score">' + r.a.score + '</b></td>' +
+            '<td><span class="tag ' + (r.att === "请假" ? "muted" : (r.att === "缺勤" ? "warn" : "ok")) + '">' +
+            esc(r.att) + (r.signed ? " · 已签到" : "") + '</span></td></tr>';
+        }).join("") + '</tbody></table>'
+        : '<div class="isd-empty">本班暂无学生数据；请先在「我的班级」导入名单或装载演示名单。</div>');
+  }
+  function renderDanmakuLog(){
+    var box = el("isdDmBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">弹幕记录与署名仅教师身份可见。</div>';
+      return;
+    }
+    var list = (st().danmaku || []).filter(inClass);
+    box.innerHTML = '<p class="isd-map-key">学生发送的每条弹幕均带<b>姓名 + 学号 + 时间</b>，与提问上墙口径一致；仅本班教师可查看。</p>' +
+      (list.length ? '<div class="isd-dm-log">' + list.map(function(d){
+        return '<div class="isd-dm-row"><span class="dot" style="background:' + esc(d.color || "#2F4F58") + '"></span>' +
+          '<span class="meta">' + esc(d.name) + ' · ' + esc(d.sid) + '</span>' +
+          '<span class="txt">' + esc(d.text) + '</span><span class="time">' + esc((d.time || "").slice(11,19)) + '</span></div>';
+      }).join("") + '</div>' : '<div class="isd-empty">本班暂无署名弹幕</div>');
+  }
+
+  /* ---------- 3. 教师现场发题：选择题弹窗 / 简答题粘贴或上传文档 ---------- */
+  function activeTask(){
+    var s = st(), t = s && s.liveTask;
+    return t && t.status === "open" && (!s.identity || !t.classCode || t.classCode === s.identity.classCode) ? t : null;
+  }
+  function publishTask(){
+    if(!needRole("teacher", "发布随堂题目")) return false;
+    var s = st(), c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var type = val("isdLiveType") || "choice";
+    var stem = val("isdLiveStem");
+    if(!stem){ toast("请填写题目内容", "warn"); return false; }
+    var options = [];
+    if(type === "choice"){
+      ["A","B","C","D"].forEach(function(k){ var v = val("isdOpt_" + k); if(v) options.push(v); });
+      if(options.length < 2){ toast("选择题至少需要 2 个选项", "warn"); return false; }
+    }
+    var ansIdx = Math.max(0, Math.min(options.length - 1, (parseInt(val("isdLiveAnswer"), 10) || 1) - 1));
+    if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
+    s.liveTask = {
+      id:uid("t"), classCode:c.code, type:type, stem:stem, options:options, answer:ansIdx,
+      teacher:s.identity.name, time:now(), status:"open",
+      lessonId:(s.lesson && s.lesson.status === "on") ? s.lesson.id : ""
+    };
+    s.taskAnswers = s.taskAnswers || [];
+    setVal("isdLiveStem", "");
+    sv(); renderLiveTask(); renderActivity();
+    toast(type === "choice" ? "选择题已发布，本班学生端将弹窗作答" : "简答题已发布，学生可粘贴或上传文档作答");
+    maybeShowTaskModal();
+    return true;
+  }
+  function closeTask(){
+    if(!needRole("teacher", "结束随堂作答")) return false;
+    var t = activeTask();
+    if(!t){ toast("当前没有进行中的题目", "warn"); return false; }
+    t.status = "closed"; sv(); renderLiveTask();
+    toast("已结束本题作答"); return true;
+  }
+  function openTaskModal(){
+    var t = activeTask(), s = st(), id = s.identity;
+    if(!t) return false;
+    if(!id || id.role !== "student"){ toast("仅本班学生可作答", "warn"); return false; }
+    var mine = (s.taskAnswers || []).filter(function(a){ return a.taskId === t.id && a.sid === id.sid; })[0];
+    if(mine){ toast("你已提交过本题作答", "ok"); return false; }
+    setVal("isdTaskText", "");
+    if(el("isdTaskFile")) el("isdTaskFile").value = "";
+    var head = el("isdTaskModalStem");
+    if(head) head.textContent = t.stem;
+    var meta = el("isdTaskModalMeta");
+    if(meta) meta.textContent = (t.type === "choice" ? "选择题 · 单选" : "简答题 · 粘贴文本或上传文档") + " · 教师 " + t.teacher;
+    var body = el("isdTaskChoices"), short = el("isdTaskShort");
+    if(body){
+      body.innerHTML = t.options.map(function(o, i){
+        return '<button type="button" class="isd-task-opt" onclick="ISADLive.submitTaskChoice(' + i + ')">' +
+          String.fromCharCode(65 + i) + '. ' + esc(o) + '</button>';
+      }).join("");
+      body.hidden = t.type !== "choice";
+    }
+    if(short) short.hidden = t.type !== "short";
+    hidden(el("isdTaskModal"), false);
+    return true;
+  }
+  function closeTaskModal(){ hidden(el("isdTaskModal"), true); return true; }
+  function recordAnswer(payload){
+    var s = st(), t = activeTask(), id = s.identity;
+    if(!t || !id || id.role !== "student") return false;
+    var dup = (s.taskAnswers || []).filter(function(a){ return a.taskId === t.id && a.sid === id.sid; })[0];
+    if(dup){ toast("你已提交过本题作答", "warn"); return false; }
+    s.taskAnswers.unshift(Object.assign({
+      id:uid("ans"), taskId:t.id, classCode:id.classCode, sid:id.sid, name:id.name,
+      time:now(), grade:"", comment:"", status:"待批阅"
+    }, payload));
+    sv(); closeTaskModal(); renderLiveTask(); renderActivity();
+    toast("作答已提交，教师端可实时查看");
+    return true;
+  }
+  function submitTaskChoice(idx){
+    var t = activeTask();
+    if(!t || t.type !== "choice") return false;
+    if(idx < 0 || idx >= t.options.length) return false;
+    return recordAnswer({ choice:idx, choiceLabel:String.fromCharCode(65 + idx) + ". " + t.options[idx], text:"", files:[] });
+  }
+  function submitTaskShort(){
+    var text = val("isdTaskText"), input = el("isdTaskFile");
+    var files = (input && input.files) ? Array.prototype.slice.call(input.files) : [];
+    var picked = [];
+    for(var i=0;i<files.length;i++){
+      var nm = String(files[i].name || ""), ext = (nm.split(".").pop() || "").toLowerCase();
+      if(ALLOW_EXT.indexOf(ext) < 0){ toast("跳过不支持的格式：" + nm, "warn"); continue; }
+      picked.push({ file:files[i], name:nm, size:Number(files[i].size) || 0, sizeText:sizeText(files[i].size),
+        ext:ext, dataUrl:"", preview:"" });
+    }
+    if(!text && !picked.length){ toast("请粘贴答案或上传文档后再提交", "warn"); return false; }
+    var ok = recordAnswer({ choice:null, choiceLabel:"", text:text,
+      files:picked.map(function(f){ return { name:f.name, size:f.size, sizeText:f.sizeText, ext:f.ext,
+        kindLabel:"文档", dataUrl:"", preview:"" }; }) });
+    if(!ok) return false;
+    picked.forEach(function(f, k){
+      try {
+        if(!window.FileReader || f.size > 180 * 1024) return;
+        var reader = new FileReader();
+        var rec = ((st().taskAnswers || []).filter(function(a){ return a.sid === st().identity.sid; })[0] || {}).files || [];
+        var target = rec[k];
+        reader.onload = function(){
+          if(target){ target.dataUrl = String(reader.result || ""); sv(); }
+        };
+        reader.readAsDataURL(f.file);
+      } catch(e){}
+    });
+    return true;
+  }
+  function gradeTaskAnswer(ansId){
+    if(!needRole("teacher", "批阅随堂作答")) return false;
+    var s = st(), hit = null;
+    (s.taskAnswers || []).forEach(function(a){ if(a.id === ansId && inClass(a)) hit = a; });
+    if(!hit) return false;
+    hit.grade = val("isdTaskGrade_" + ansId);
+    hit.comment = val("isdTaskComment_" + ansId);
+    hit.status = "已批阅";
+    sv(); renderLiveTask(); toast("已保存随堂作答批阅"); return true;
+  }
+  function onTypeChange(){
+    var isShort = val("isdLiveType") === "short";
+    hidden(el("isdLiveOpts"), isShort);
+    hidden(el("isdLiveAnswerWrap"), isShort);
+    return true;
+  }
+  function renderLiveTask(){
+    var box = el("isdLiveTaskBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">仅教师身份可发布与查看随堂题目。</div>';
+      return;
+    }
+    var s = st(), t = activeTask(), c = myClass();
+    var answers = (s.taskAnswers || []).filter(inClass).filter(function(a){ return !t || a.taskId === t.id; });
+    var taskCard = t
+      ? '<div class="isd-task-now"><span class="tag hot">进行中</span><b>' + esc(t.stem) + '</b>' +
+        '<small>' + (t.type === "choice" ? "选择题" : "简答题") + ' · ' + esc(t.options.length ? t.options.join(" / ") : "粘贴文本或上传文档") +
+        '</small><div class="acts"><button type="button" onclick="ISADLive.closeTask()">结束作答</button>' +
+        '<button type="button" onclick="ISADLive.openTaskModal()">预览学生弹窗</button></div></div>'
+      : '<div class="isd-empty">当前没有进行中的随堂题目。</div>';
+    box.innerHTML =
+      '<div class="isd-edit-grid"><select id="isdLiveType" onchange="ISADLive.onTypeChange()">' +
+        '<option value="choice"' + (val("isdLiveType") !== "short" ? ' selected' : '') + '>选择题（学生弹窗点选）</option>' +
+        '<option value="short"' + (val("isdLiveType") === "short" ? ' selected' : '') + '>简答题（粘贴文本 / 上传文档）</option></select>' +
+      '<input type="text" id="isdLiveStem" placeholder="题干，例如：需求规格说明书的核心作用是什么？">' +
+      '<div class="isd-opt-grid" id="isdLiveOpts">' +
+        ["A","B","C","D"].map(function(k, i){
+          return '<input type="text" id="isdOpt_' + k + '" placeholder="选项 ' + k + '（简答题可留空）">';
+        }).join("") + '</div>' +
+      '<label class="isd-ans-line" id="isdLiveAnswerWrap">正确答案（选择题）<select id="isdLiveAnswer">' +
+        ["A","B","C","D"].map(function(k, i){ return '<option value="' + (i+1) + '">' + k + '</option>'; }).join("") +
+        '</select></label>' +
+      '<button type="button" onclick="ISADLive.publishTask()">发布题目给本班学生</button>' +
+      '<small class="isd-map-key">发布后本班学生端直接弹窗；简答题支持粘贴输入与上传文档（' + esc(c ? c.code : "") + ' 班）。</small></div>' +
+      '<h4 class="isd-sub-title">当前题目</h4>' + taskCard +
+      '<h4 class="isd-sub-title">作答记录（' + answers.length + '）</h4>' +
+      (answers.length ? '<div class="isd-list">' + answers.map(function(a){
+        var fl = (a.files || []).map(function(f, i){
+          return '<div class="isd-file-row"><span class="tag">' + esc(f.kindLabel || "文档") + '</span>' +
+            '<span class="fname">' + esc(f.name) + '</span><span class="time">' + esc(f.sizeText) + '</span>' +
+            (f.dataUrl ? '<button type="button" onclick="ISADLive.downloadAnswerFile(\'' + a.id + '\',' + i + ')">下载</button>'
+              : '<span class="time">仅元信息</span>') + '</div>';
+        }).join("");
+        return '<div class="isd-card"><b>' + esc(a.name) + '</b><span class="sid">' + esc(a.sid) + '</span>' +
+          '<small>' + esc(a.time) + ' · ' + esc(a.status || "待批阅") + '</small>' +
+          (a.choiceLabel ? '<p>选择：<b>' + esc(a.choiceLabel) + '</b></p>' : '') +
+          (a.text ? '<p>简答：' + esc(a.text) + '</p>' : '') + (fl || '') +
+          '<div class="acts"><input type="number" id="isdTaskGrade_' + a.id + '" placeholder="分数" value="' + esc(a.grade) + '" style="width:76px">' +
+          '<input type="text" id="isdTaskComment_' + a.id + '" placeholder="评语" value="' + esc(a.comment) + '" style="flex:1;min-width:120px">' +
+          '<button type="button" onclick="ISADLive.gradeTaskAnswer(\'' + a.id + '\')">保存批阅</button></div></div>';
+      }).join("") + '</div>' : '<div class="isd-empty">本班暂无作答</div>');
+    onTypeChange();
+  }
+  function downloadAnswerFile(ansId, idx){
+    if(role() !== "teacher") return false;
+    var s = st(), hit = null;
+    (s.taskAnswers || []).forEach(function(a){ if(a.id === ansId && inClass(a)) hit = a; });
+    var f = hit && hit.files && hit.files[idx];
+    if(!f || !f.dataUrl){ toast("该文件仅登记元信息；真实交付需对象存储", "warn"); return false; }
+    try {
+      var a = document.createElement("a");
+      a.href = f.dataUrl; a.download = f.name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return true;
+    } catch(e){ return false; }
+  }
+  function maybeShowTaskModal(){
+    var s = st(), id = s && s.identity, t = activeTask();
+    if(!t || !id || id.role !== "student") return false;
+    var done = (s.taskAnswers || []).some(function(a){ return a.taskId === t.id && a.sid === id.sid; });
+    if(done) return false;
+    var seen = "";
+    try { seen = sessionStorage.getItem("isd_seen_task_" + t.id) || ""; } catch(e){}
+    if(seen === "1") return false;
+    try { sessionStorage.setItem("isd_seen_task_" + t.id, "1"); } catch(e){}
+    return openTaskModal();
+  }
+
+  /* ---------- 4. 上课 / 下课与每节课自动归档 ---------- */
+  function currentLesson(){ var s = st(); return s && s.lesson ? s.lesson : null; }
+  function startLesson(){
+    if(!needRole("teacher", "开始上课")) return false;
+    var s = st(), c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var signed = (c.members || []).filter(function(m){ return signRec(c.code, m.sid); }).length;
+    s.lesson = { id:uid("L"), classCode:c.code, status:"on", startedAt:now(), endedAt:"",
+      teacher:s.identity.name, title:val("isdLessonTitle") || ("第 " + ((s.sessions || []).length + 1) + " 节课") };
+    sv(); renderLesson(); renderActivity();
+    maybeShowLessonModal();
+    toast("已上课：" + s.lesson.title + " · 已完成签到的 " + signed + " 名学生端将收到上课提醒");
+    return true;
+  }
+  function endLesson(){
+    if(!needRole("teacher", "结束下课")) return false;
+    var s = st(), c = myClass(), l = currentLesson();
+    if(!l || l.status !== "on"){ toast("当前没有进行中的课程", "warn"); return false; }
+    l.endedAt = now(); l.status = "off";
+    if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
+    var members = (c && c.members) || [];
+    var att = [], act = [], summary = { should:members.length, present:0, leave:0, absent:0, unsigned:0,
+      danmaku:0, hands:0, questions:0, answers:0, submissions:0 };
+    members.forEach(function(m){
+      var a = attStatus(m.sid), rec = signRec(c.code, m.sid);
+      var status = a === "请假" ? "请假" : (a === "缺勤" ? "缺勤" : (rec ? "出勤" : "未签到"));
+      if(status === "出勤") summary.present++;
+      else if(status === "请假") summary.leave++;
+      else if(status === "缺勤") summary.absent++;
+      else summary.unsigned++;
+      att.push({ sid:m.sid, name:m.name, 考勤:status, 签到时间:rec ? rec.time : "", 请假标记时间:
+        (s.attendance[m.sid] && s.attendance[m.sid].time) || "" });
+      var v = activityOf(m.sid, l);
+      act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 举手:v.hands, 提问:v.questions,
+        随堂作答:v.answers, 作业提交:v.submissions, 活跃分:v.score });
+      summary.danmaku += v.danmaku; summary.hands += v.hands;
+      summary.questions += v.questions; summary.answers += v.answers;
+      summary.submissions += v.submissions;
+    });
+    if(!s.sessions) s.sessions = [];
+    s.sessions.unshift({
+      id:l.id, classCode:l.classCode, title:l.title, teacher:l.teacher,
+      startedAt:l.startedAt, endedAt:l.endedAt,
+      考勤明细:att, 活跃度明细:act, 汇总:summary,
+      关联数据:{ 提问:(s.questions || []).filter(inClass).length,
+        举手:(s.hands || []).filter(inClass).length,
+        弹幕:(s.danmaku || []).filter(inClass).length,
+        随堂作答:(s.taskAnswers || []).filter(inClass).length,
+        作业提交:(s.submissions || []).filter(inClass).length }
+    });
+    sv(); renderLesson(); renderSessionPanel();
+    toast("下课：" + l.title + " 的考勤与活跃度已归档，可在「课程归档」或入仓补丁中查看");
+    return true;
+  }
+  function maybeShowLessonModal(){
+    var s = st(), id = s && s.identity, l = currentLesson();
+    if(!l || l.status !== "on" || !id || id.role !== "student") return false;
+    if(l.classCode !== id.classCode) return false;
+    /* 仅同班级码且已完成动态密码签到的学生端提示上课 */
+    if(!signRec(id.classCode, id.sid)) return false;
+    var seen = "";
+    try { seen = sessionStorage.getItem("isd_seen_lesson_" + l.id) || ""; } catch(e){}
+    if(seen === "1") return false;
+    try { sessionStorage.setItem("isd_seen_lesson_" + l.id, "1"); } catch(e){}
+    var t = el("isdLessonModalTitle"), b = el("isdLessonModalBody");
+    if(t) t.textContent = "上课了 · " + (l.title || "课堂开始");
+    if(b) b.textContent = "授课教师 " + l.teacher + " 已开始上课，班级 " + l.classCode +
+      "。请跟随课堂进度参与弹幕、举手、提问与随堂作答；考勤与活跃度由教师端记录。";
+    hidden(el("isdLessonModal"), false);
+    renderLessonBanner();
+    return true;
+  }
+  function renderLessonBanner(){
+    var bar = el("isdLessonBanner"), s = st(), l = currentLesson();
+    if(!bar) return;
+    var on = l && l.status === "on" && role() === "student" &&
+      s.identity && l.classCode === s.identity.classCode && signRec(s.identity.classCode, s.identity.sid);
+    hidden(bar, !on);
+    if(on) bar.textContent = "● 上课中：" + l.title + " · 教师 " + l.teacher + " · 班级 " + l.classCode;
+  }
+  function renderLesson(){
+    var box = el("isdLessonBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">上课 / 下课由本班教师控制；已签到学生会收到上课提醒。</div>';
+      renderLessonBanner(); return;
+    }
+    var s = st(), l = currentLesson(), on = l && l.status === "on";
+    box.innerHTML =
+      '<p class="isd-map-key">流程：发布动态签到密码 → 学生完成签到 → 点「开始上课」，同班级码且已签到的学生端立即提示上课；点「结束下课」后自动汇总本节课每人考勤与活跃度并保存归档。</p>' +
+      '<div class="isd-edit-grid"><input type="text" id="isdLessonTitle" placeholder="课程名称，例如：第 1 节课 · 信息系统与智能体概述">' +
+      '<div class="acts">' + (on
+        ? '<button type="button" onclick="ISADLive.endLesson()">结束下课并归档</button>'
+        : '<button type="button" onclick="ISADLive.startLesson()">开始上课</button>') +
+      '<button type="button" class="ghost" onclick="ISADLive.renderSessionPanel()">查看课程归档</button></div></div>' +
+      (on ? '<div class="isd-sign-card"><div><span>上课中</span><b>' + esc(l.title) +
+        '</b><small>开始于 ' + esc(l.startedAt.slice(11,19)) + ' · 教师 ' + esc(l.teacher) +
+        ' · 仅已签到学生收到提醒</small></div></div>'
+        : '<div class="isd-sign-card idle"><div><span>当前未上课</span><small>最近一节课：' +
+          esc(l && l.title || "暂无") + (l && l.endedAt ? '（下课 ' + esc(l.endedAt.slice(11,19)) + '）' : '') +
+          '</small></div></div>');
+  }
+  function renderSessionPanel(){
+    var box = el("isdSessionBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">课程归档仅教师身份可见。</div>'; return;
+    }
+    var s = st(), list = (s.sessions || []).filter(function(x){ return !s.identity || !x.classCode || x.classCode === s.identity.classCode; });
+    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课」，系统自动计算并保存本节课每名学生的考勤情况与活跃情况；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
+      (list.length ? list.map(function(x){
+        var u = x.汇总 || {};
+        return '<div class="isd-card"><b>' + esc(x.title) + '</b><small>' + esc(x.teacher) + ' · ' +
+          esc((x.startedAt || "").slice(0,16).replace("T"," ")) + ' → ' + esc((x.endedAt || "").slice(11,16)) + '</small>' +
+          '<div class="isd-stat-row"><span>应到 <b>' + u.should + '</b></span><span>出勤 <b>' + u.present +
+          '</b></span><span>请假 <b>' + u.leave + '</b></span><span>缺勤/未签到 <b>' + ((u.absent || 0) + (u.unsigned || 0)) +
+          '</b></span><span>弹幕 <b>' + u.danmaku + '</b></span><span>举手 <b>' + u.hands + '</b></span></div>' +
+          '<table class="isd-act-table compact"><thead><tr><th>学生</th><th>考勤</th><th>弹幕</th><th>举手</th><th>提问</th><th>作答</th><th>活跃分</th></tr></thead><tbody>' +
+          (x.活跃度明细 || []).map(function(r, i){
+            var a = (x.考勤明细 || [])[i] || {};
+            return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td><td>' + esc(a.考勤 || "—") +
+              '</td><td>' + r.弹幕 + '</td><td>' + r.举手 + '</td><td>' + r.提问 + '</td><td>' + r.随堂作答 +
+              '</td><td><b class="isd-score">' + r.活跃分 + '</b></td></tr>';
+          }).join("") + '</tbody></table></div>';
+      }).join("") : '<div class="isd-empty">暂无已归档课程；上课后点「结束下课并归档」即可生成。</div>');
+  }
+
+  /* ---------- 同步回调 ---------- */
+  function onExternalSync(){
+    renderDanmakuLog(); renderActivity(); renderLiveTask(); renderLesson();
+    renderSessionPanel(); renderLessonBanner();
+    maybeShowLessonModal(); maybeShowTaskModal();
+  }
+
+  /* ---------- UI 注入 ---------- */
+  var PANELS_HTML =
+    '<section class="isd-panel wide" id="isdActivityPanel" hidden><div class="isd-head"><b>课堂活跃度（仅教师可见）</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdActivityBody"></div></section>' +
+
+    '<section class="isd-panel wide" id="isdDmPanel" hidden><div class="isd-head"><b>课堂弹幕记录 · 署名（教师）</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdDmBody"></div></section>' +
+
+    '<section class="isd-panel wide" id="isdLiveTaskPanel" hidden><div class="isd-head"><b>现场发题 · 选择题 / 简答题（教师）</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdLiveTaskBody"></div></section>' +
+
+    '<section class="isd-panel" id="isdLessonPanel" hidden><div class="isd-head"><b>上课 / 下课（教师）</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdLessonBody"></div></section>' +
+
+    '<section class="isd-panel wide" id="isdSessionPanel" hidden><div class="isd-head"><b>每节课考勤与活跃归档（教师）</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdSessionBody"></div></section>' +
+
+    '<div class="isd-lesson-banner" id="isdLessonBanner" hidden></div>' +
+
+    '<div class="isd-modal" id="isdTaskModal" hidden>' +
+      '<div class="isd-modal-card wide">' +
+        '<span class="isd-auth-kicker">课堂随堂作答</span>' +
+        '<h3>教师现场题目</h3>' +
+        '<p class="isd-modal-meta" id="isdTaskModalMeta"></p>' +
+        '<div class="isd-modal-body">' +
+          '<div class="isd-task-stem" id="isdTaskModalStem"></div>' +
+          '<div class="isd-task-choices" id="isdTaskChoices"></div>' +
+          '<div class="isd-task-short" id="isdTaskShort" hidden>' +
+            '<label>方式一：直接粘贴答案<textarea id="isdTaskText" placeholder="在此输入简答内容…"></textarea></label>' +
+            '<label>方式二：上传文档<input type="file" id="isdTaskFile" accept="' + "." + ALLOW_EXT.join(",.") + '"></label>' +
+            '<div class="acts"><button type="button" onclick="ISADLive.submitTaskShort()">提交简答 / 文档</button>' +
+            '<button type="button" class="ghost" onclick="ISADLive.closeTaskModal()">稍后作答</button></div>' +
+          '</div>' +
+        '</div>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="isd-modal" id="isdLessonModal" hidden>' +
+      '<div class="isd-modal-card">' +
+        '<span class="isd-auth-kicker">课堂通知 · 上课提醒</span>' +
+        '<h3 id="isdLessonModalTitle">上课了</h3>' +
+        '<div class="isd-modal-body"><p id="isdLessonModalBody"></p></div>' +
+        '<div class="isd-auth-actions"><button type="button" onclick="ISADLive.closeLessonModal()">开始学习</button></div>' +
+      '</div>' +
+    '</div>';
+
+  function closeLessonModal(){ hidden(el("isdLessonModal"), true); return true; }
+  function openActivity(){ return C().openPanel("isdActivityPanel"); }
+  function openDanmakuLog(){ return C().openPanel("isdDmPanel"); }
+  function openLiveTask(){ return C().openPanel("isdLiveTaskPanel"); }
+  function openLesson(){ return C().openPanel("isdLessonPanel"); }
+  function openSession(){ return C().openPanel("isdSessionPanel"); }
+
+  var inited = false;
+  function init(){
+    var C0 = C();
+    if(!C0 || inited) return false;
+    inited = true;
+    if(document.body && !el("isdActivityPanel")) document.body.insertAdjacentHTML("beforeend", PANELS_HTML);
+    /* 把新面板加入课堂面板白名单，复用统一开关与权限提示 */
+    C0.PANEL_ACCESS = C0.PANEL_ACCESS || { public:{}, teacher:{}, student:{} };
+    ["isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel"].forEach(function(k){
+      C0.PANEL_ACCESS.teacher[k] = 1;
+    });
+    /* 在快捷栏追加入口：仅对应角色可见，不向学生暴露活跃度与弹幕记录 */
+    var qt = el("isdQuickTeacher");
+    if(qt && qt.insertAdjacentHTML && !el("isdLiveQuickBtn")){
+      qt.insertAdjacentHTML("beforeend",
+        '<button type="button" id="isdLiveQuickBtn" onclick="ISADLive.openLesson()">上课 / 下课</button>' +
+        '<button type="button" class="fun" onclick="ISADLive.openLiveTask()">现场发题</button>' +
+        '<button type="button" onclick="ISADLive.openActivity()">课堂活跃度</button>' +
+        '<button type="button" onclick="ISADLive.openDanmakuLog()">弹幕记录</button>' +
+        '<button type="button" onclick="ISADLive.openSession()">课程归档</button>');
+    }
+    var qs = el("isdQuickStudent");
+    if(qs && qs.insertAdjacentHTML && !el("isdStuTaskBtn")){
+      qs.insertAdjacentHTML("beforeend",
+        '<button type="button" id="isdStuTaskBtn" onclick="ISADLive.openTaskModal()">随堂作答</button>');
+    }
+    var dt = el("isdDockTeacher");
+    if(dt && dt.insertAdjacentHTML && !el("isdLiveDockBtn")){
+      dt.insertAdjacentHTML("beforeend",
+        '<button type="button" class="isd-dock-btn" id="isdLiveDockBtn" onclick="ISADLive.openLesson()"><i>课</i>上课 / 下课</button>' +
+        '<button type="button" class="isd-dock-btn alert" onclick="ISADLive.openLiveTask()"><i>题</i>现场发题</button>' +
+        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openActivity()"><i>活</i>课堂活跃度（教师）</button>' +
+        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openDanmakuLog()"><i>幕</i>署名弹幕记录</button>' +
+        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openSession()"><i>档</i>每节课归档</button>');
+    }
+    onExternalSync();
+    return true;
+  }
+
+  window.ISADLive = {
+    init:init, sendDanmaku:sendDanmaku, activityOf:activityOf, activityRows:activityRows,
+    renderActivity:renderActivity, renderDanmakuLog:renderDanmakuLog,
+    publishTask:publishTask, closeTask:closeTask, onTypeChange:onTypeChange, openTaskModal:openTaskModal,
+    closeTaskModal:closeTaskModal, submitTaskChoice:submitTaskChoice,
+    submitTaskShort:submitTaskShort, gradeTaskAnswer:gradeTaskAnswer,
+    downloadAnswerFile:downloadAnswerFile, maybeShowTaskModal:maybeShowTaskModal,
+    startLesson:startLesson, endLesson:endLesson, currentLesson:currentLesson,
+    maybeShowLessonModal:maybeShowLessonModal, closeLessonModal:closeLessonModal,
+    renderLesson:renderLesson, renderSessionPanel:renderSessionPanel,
+    renderLessonBanner:renderLessonBanner, onExternalSync:onExternalSync,
+    openActivity:openActivity, openDanmakuLog:openDanmakuLog,
+    openLiveTask:openLiveTask, openLesson:openLesson, openSession:openSession,
+    _init:init
+  };
+  if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
+  else init();
+})();
