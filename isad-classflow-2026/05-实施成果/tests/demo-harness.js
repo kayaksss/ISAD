@@ -293,6 +293,72 @@ assert("入仓补丁包含课堂签到记录且不含明文动态密码", (funct
     Object.keys(p.课堂签到[0].签到记录 || {}).length > 0;
 })());
 
+/* ===== v1.6 新增：状态分层 / 双端同步底座 / 弹幕署名 / 活跃度 / 现场发题 / 上课下课 ===== */
+var L = global.ISADLive;
+assert("实时联动模块已加载", !!L && typeof L.sendDanmaku === "function");
+assert("身份存 sessionStorage、课堂公共数据存 localStorage（双端不互相顶号）", (function(){
+  var shared = JSON.parse(localStorage.getItem("isad_classroom_shared_v16") || "{}");
+  var local = JSON.parse(sessionStorage.getItem("isad_classroom_local_v16") || "{}");
+  return !shared.identity && !!local.identity && !!shared.signin && !!shared.submissions;
+})());
+assert("学生弹幕带姓名与学号，教师端活跃度可见而学生端被拒绝", (function(){
+  if(!loginStudent("ISAD-2026")) return false;
+  if(!L.sendDanmaku("需求规格说明书我明白了💡", "#2F4F58")) return false;
+  var rec = C._state().danmaku[0];
+  if(!rec || rec.name !== "张三" || rec.sid !== "2503408001") return false;
+  C.raiseHand();
+  if(!loginTeacher()) return false;
+  L.renderActivity(); L.renderDanmakuLog();
+  var act = document.getElementById("isdActivityBody").innerHTML;
+  var dm = document.getElementById("isdDmBody").innerHTML;
+  if(act.indexOf("活跃分") < 0 || dm.indexOf("2503408001") < 0) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  return C.openPanel("isdActivityPanel") === false && C.openPanel("isdDmPanel") === false;
+})());
+assert("教师发布选择题，学生端弹窗点选并提交", (function(){
+  if(!loginTeacher()) return false;
+  setField("isdLiveType", "choice"); setField("isdLiveStem", "需求分析的核心产出？");
+  setField("isdOpt_A", "需求规格说明书"); setField("isdOpt_B", "项目计划书");
+  setField("isdOpt_C", "测试报告"); setField("isdOpt_D", "用户手册");
+  setField("isdLiveAnswer", "1");
+  if(!L.publishTask()) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  if(!L.openTaskModal() || document.getElementById("isdTaskModal").hidden !== false) return false;
+  if(!L.submitTaskChoice(0)) return false;
+  var a = C._state().taskAnswers[0];
+  return a && a.sid === "2503408001" && a.choice === 0 && a.choiceLabel.indexOf("需求规格说明书") > -1;
+})());
+assert("教师发布简答题，学生粘贴文本提交", (function(){
+  if(!loginTeacher()) return false;
+  setField("isdLiveType", "short"); setField("isdLiveStem", "简述可行性四维度");
+  if(!L.publishTask()) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  if(!L.openTaskModal()) return false;
+  setField("isdTaskText", "技术、经济、操作、法律/隐私四维度。");
+  return L.submitTaskShort() === true &&
+    C._state().taskAnswers[0].text.indexOf("技术") > -1;
+})());
+assert("教师上课仅已签到学生收到提醒，下课自动归档考勤与活跃度", (function(){
+  if(!loginTeacher()) return false;
+  if(!L.startLesson()) return false;
+  if(!loginStudent("ISAD-2026")) return false;
+  if(!L.maybeShowLessonModal() || document.getElementById("isdLessonModal").hidden !== false) return false;
+  /* 未签到的李四不应收到上课提醒 */
+  C._state().identity = null; C.pickRole("student");
+  setField("isdName", "李四"); setField("isdSid", "2503408002"); setField("isdClassCode", "ISAD-2026");
+  if(!C.submitIdentity()) return false;
+  if(L.maybeShowLessonModal() !== false) return false;
+  if(!loginTeacher()) return false;
+  if(!L.endLesson()) return false;
+  var arc = C._state().sessions[0];
+  return !!(arc && arc.考勤明细.length > 0 && arc.活跃度明细.length > 0 &&
+    arc.汇总.danmaku >= 1 && arc.汇总.hands >= 1);
+})());
+assert("入仓补丁包含署名弹幕、随堂作答与每节课归档", (function(){
+  var p = C.buildPatch();
+  return !!(p.课堂弹幕.length > 0 && p.随堂作答.length > 0 && p.每节课归档.length > 0 && p.当前课堂);
+})());
+
 /* 验证 mock 云端数据库链路 */
 if (global.WorkBuddyCloud && global.WorkBuddyCloud.createWorkBuddyCloud){
   var client = global.WorkBuddyCloud.createWorkBuddyCloud({});
