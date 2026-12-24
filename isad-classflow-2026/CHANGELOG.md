@@ -2,6 +2,21 @@
 
 > 项目：ClassFlow 优化与完善（学号 [学号]）　格式：日期 + 类型 + 改动 + 验证
 
+## [1.4.0] - 2026-12-24
+
+### fix 全站 404 根治 + feat 班级码 / 公告弹窗 / 作业文件 / 弹幕配色
+- 改动文件：`05-实施成果/build_demo.py`、`ClassFlow-交互演示.html`、`classflow.js`、`classflow-enhance.css`、`classflow-classroom.js`、`classflow-classroom.css`、`tests/demo-harness.js` 及输出、README、现场演示脚本
+- 改动原因：体验反馈指出首页「实验环境」与教材内容跳转 404；需要一个老师管理全班学生的班级归属机制；需要课堂公告弹窗提醒与作业文件传输板块；白色弹幕看不清且不能改色、发 emoji
+- 改动内容：
+  - 修复 `clean_html()` 链接基准（专题页在 `html教材/`、附录在 `pages/`），内联实验环境/项目包/实验体系三专题页，拦截 ClassFlow 练习入口卡片改为同页切换
+  - 新增班级码：教师建班并展示/复制/换码，学生凭班级码加入并登记成员，所有课堂数据按班级码隔离
+  - 新增课堂公告（发布/撤回/未读自动弹窗提醒/已读记录）与课堂作业（发布/多格式文件登记/教师查看与批阅/本地小文件下载）
+  - 弹幕默认改为高对比深色胶囊，新增 6 色板与 16 个 emoji，颜色写入 localStorage
+  - 快捷栏与工具坞补齐「我的班级 / 课堂公告 / 课堂作业 / 课堂弹幕」入口
+- 验证命令：`node --check classflow.js`、`node --check classflow-classroom.js`、`python -m py_compile build_demo.py`、`python build_demo.py`、`node tests/demo-harness.js`、`node tests/run-tests.js`
+- 验证结果：9 段内联脚本全部执行通过，新增 13 项 v1.4 断言（专题页内联、无根 404 链接、弹幕配色与 emoji、班级码校验、成员登记、公告弹窗、多格式作业提交与批阅、入仓补丁字段）全部通过；A1–A3 原 30/30 测试仍通过
+- 边界：身份与班级码为本地演示态；作业文件为浏览器本地登记与小文件缓存，真实跨设备传输与服务端鉴权需后端支持，未伪装完成
+
 ## [1.3.0] - 2026-12-18
 
 ### fix 统一教材体验与可信身份
