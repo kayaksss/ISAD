@@ -81,9 +81,9 @@
   }
   function fresh(){
     return {
-      version:"1.4", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
+      version:"1.5", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
       classes: makeDefaultClasses(), roster:[], attendance:{}, hands:[], questions:[],
-      notices:[], assignments:[], submissions:[], readNotices:[],
+      notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
       quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0, chapter:0
     };
   }
@@ -269,7 +269,7 @@
     state.patchCount++;
     save(); renderIdentity(); renderAuth(); refreshAll();
     toast((role() === "teacher" ? "教师" : "学生") + "身份核验通过：" + name + " · 班级码 " + state.identity.classCode);
-    if(role() === "student") maybeShowNoticeModal();
+    if(role() === "student" && !maybeShowNoticeModal()) maybeShowSigninModal();
     return true;
   }
   function showAuth(){
@@ -326,6 +326,10 @@
     for(var sid in state.attendance){
       if(state.attendance[sid] && state.attendance[sid].classCode === old) state.attendance[sid].classCode = freshCode;
     }
+    if(state.signin && state.signin[old]){
+      state.signin[freshCode] = state.signin[old];
+      delete state.signin[old];
+    }
     state.classCode = freshCode;
     state.identity.classCode = freshCode;
     save(); renderIdentity(); renderClass(); refreshAll();
@@ -374,9 +378,9 @@
       /* AI 助学 / 学习地图 / 随堂闯关面向所有读者，无需身份 */
     } else if(!state.identity){
       renderAuth(); toast("该功能需先完成课堂身份验证", "warn"); return false;
-    } else if(TEACHER_PANELS[id] && role() !== "teacher"){
+    } else if(TEACHER_PANELS[id] && !STUDENT_PANELS[id] && role() !== "teacher"){
       toast("该面板仅教师身份可见", "warn"); return false;
-    } else if(STUDENT_PANELS[id] && role() !== "student"){
+    } else if(STUDENT_PANELS[id] && !TEACHER_PANELS[id] && role() !== "student"){
       toast("该面板仅学生身份可见", "warn"); return false;
     }
     closePanels();
@@ -506,7 +510,22 @@
     }).join("");
   }
 
-  /* ---------- 我的班级：班级码与成员 ---------- */
+  /* ---------- 我的班级：师生共用面板，教师可导入名单 / 看出勤 / 登记请假 / 发布签到 ---------- */
+  function signTask(cc){ return (state.signin || {})[cc] || null; }
+  function signRec(cc, sid){ var t = signTask(cc); return t && t.records ? t.records[sid] : null; }
+  function attStatus(sid){ return state.attendance[sid] ? state.attendance[sid].status : "正常"; }
+  function classStats(c){
+    var ms = (c && c.members) || [];
+    var st = { total:ms.length, normal:0, leave:0, absent:0, signed:0 };
+    ms.forEach(function(m){
+      var a = attStatus(m.sid);
+      if(a === "请假") st.leave++;
+      else if(a === "缺勤") st.absent++;
+      else st.normal++;
+      if(signRec(c.code, m.sid)) st.signed++;
+    });
+    return st;
+  }
   function renderClass(){
     var box = el("isdClassBody");
     if(!box) return;
@@ -514,22 +533,62 @@
     var id = state.identity || {};
     if(role() === "teacher" && c){
       var members = c.members || [];
+      var st = classStats(c);
+      var task = signTask(c.code);
+      var signBlock = task && task.active
+        ? '<div class="isd-sign-card"><div><span>当前动态签到密码（发给学生，勿外传）</span>' +
+          '<b class="isd-sign-code">' + esc(task.code) + '</b>' +
+          '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") + ' · 已签到 <b>' + st.signed +
+          '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）</small></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码</button>' +
+          '<button type="button" class="ghost" onclick="ISADClassroom.closeSignin()">结束签到</button></div></div>'
+        : '<div class="isd-sign-card idle"><div><span>课堂签到</span><small>尚未发布本节课的动态签到密码。课前可先点学生姓名登记请假，再发布密码让学生签到。</small></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">发布动态签到密码</button></div></div>';
       box.innerHTML =
         '<div class="isd-code-card"><span>本班班级码（发给学生加入）</span><b>' + esc(c.code) + '</b>' +
         '<div class="acts"><button type="button" onclick="ISADClassroom.copyClassCode()">复制班级码</button>' +
         '<button type="button" onclick="ISADClassroom.resetClassCode()">更换班级码</button></div></div>' +
         '<p class="isd-map-key">' + esc(id.course || c.course) + ' · ' + esc(id.className || c.className) +
-        ' · 已加入 <b>' + members.length + '</b> 名学生。学生输入班级码后，举手、提问、作业、公告与弹幕都会归属到本班，与其他班级互不混淆。</p>' +
+        ' · 名单共 <b>' + st.total + '</b> 人。学生输入班级码后，举手、提问、作业、公告与弹幕都会归属到本班。</p>' +
+        '<div class="isd-stat-row"><span>正常 <b>' + st.normal + '</b></span><span>请假 <b>' + st.leave +
+        '</b></span><span>缺勤 <b>' + st.absent + '</b></span><span>已签到 <b>' + st.signed + '</b></span></div>' +
+        signBlock +
+        '<div class="isd-roster-import"><b>① 导入课程名单（CSV / TXT）</b>' +
+        '<p>支持「学号,姓名,专业」或「序号,学号,姓名,专业」，可直接粘贴或上传文件；导入后即成为本班名单，学生凭学号+实名+班级码核验加入。</p>' +
+        '<textarea id="isdRosterText" placeholder="示例：&#10;序号,学号,姓名,专业&#10;1,2503408001,张三,信息资源管理&#10;2,2503408002,李四,图书馆学"></textarea>' +
+        '<div class="acts"><label class="isd-file-btn">选择 CSV/TXT 文件<input type="file" id="isdRosterFile" accept=".csv,.txt"></label>' +
+        '<button type="button" onclick="ISADClassroom.importClassRoster()">导入到本班名单</button>' +
+        '<button type="button" class="ghost" onclick="ISADClassroom.loadDemoRoster()">装载演示名单</button></div></div>' +
+        '<p class="isd-map-key">② 课前请假登记：点击下方<b>学生姓名</b>即可快速切换「请假 / 正常」，也可点右侧状态按钮标记缺勤；所有变更同步到「课堂点名」与入仓补丁。</p>' +
         '<div class="isd-list">' + (members.length ? members.map(function(m){
-          var att = state.attendance[m.sid];
-          return '<div class="isd-item"><span class="who">' + esc(m.name) + '</span><span class="sid">' + esc(m.sid) +
-            '</span><span class="txt">' + esc(m.major || "未填写") + '</span><span class="tag">' +
-            esc(att ? att.status : "正常") + '</span><span class="time">' + esc((m.joinedAt || "").slice(0,10)) + '</span></div>';
-        }).join("") : '<div class="isd-empty">暂无学生加入；请把班级码告诉学生。</div>') + '</div>';
+          var a = attStatus(m.sid);
+          var rec = signRec(c.code, m.sid);
+          var signTag = a === "请假" ? '<span class="tag muted">免签到</span>'
+            : (rec ? '<span class="tag ok">已签到 ' + esc((rec.time || "").slice(11,16)) + '</span>'
+                   : '<span class="tag warn">未签到</span>');
+          function btn(status, cls){
+            return '<button type="button" class="' + cls + (a === status ? ' on' : '') +
+              '" onclick="ISADClassroom.setAttendance(\'' + esc(m.sid) + '\',\'' + status + '\')">' + status + '</button>';
+          }
+          return '<div class="isd-att-row"><span class="nm" title="点击快速登记请假" onclick="ISADClassroom.setAttendance(\'' +
+            esc(m.sid) + '\',\'' + (a === "请假" ? "正常" : "请假") + '\')">' + esc(m.name) + '</span>' +
+            '<span class="sid">' + esc(m.sid) + '</span>' + signTag +
+            btn("正常","") + btn("请假","leave") + btn("缺勤","absent") + '</div>';
+        }).join("") : '<div class="isd-empty">暂无本班学生：请先在上方导入课程名单，或把班级码告诉学生。</div>') + '</div>';
     } else if(role() === "student" && c){
+      var taskS = signTask(c.code);
+      var recS = signRec(c.code, id.sid);
+      var myAtt = attStatus(id.sid);
+      var signMsg = !taskS || !taskS.active ? "当前没有进行中的课堂签到"
+        : (recS ? "签到成功 · " + esc((recS.time || "").slice(11,19))
+          : (myAtt === "请假" ? "你已登记请假，本次免签到" : "课堂点名进行中，请输入教师发布的动态密码"));
+      var signBtn = taskS && taskS.active && !recS && myAtt !== "请假"
+        ? '<button type="button" onclick="ISADClassroom.openSigninModal()">立即签到</button>' : '';
       box.innerHTML =
         '<div class="isd-code-card student"><span>你所在的班级</span><b>' + esc(c.code) + '</b>' +
         '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) + '</small></div>' +
+        '<div class="isd-sign-card student"><div><span>课堂签到</span><small>' + signMsg + '</small></div>' +
+        '<div class="acts">' + signBtn + '</div></div>' +
         '<p class="isd-map-key">加入本班后，你的举手、提问、课堂练习与作业提交都会带上班级码，教师可按班管理；你不能查看或切换其他班级。</p>' +
         '<div class="isd-list">' + ((c.members || []).map(function(m){
           return '<div class="isd-item"><span class="who">' + esc(m.name) + (m.sid === id.sid ? '（我）' : '') +
@@ -752,7 +811,7 @@
   function ackNotice(){
     var modal = el("isdNoticeModal");
     hidden(modal, true);
-    maybeShowNoticeModal();
+    if(!maybeShowNoticeModal()) maybeShowSigninModal();
     return true;
   }
 
@@ -971,6 +1030,158 @@
     save(); renderAttendance(); renderClass(); toast("已标记 " + sid + " 为" + status); return true;
   }
 
+  /* ---------- 课程名单导入：粘贴 CSV / 上传 CSV·TXT ---------- */
+  function parseRosterText(text){
+    var lines = String(text || "").split(/\r?\n/), out = [], seen = {};
+    for(var i=0;i<lines.length;i++){
+      var line = String(lines[i] || "").trim();
+      if(!line || (line.indexOf("学号") > -1 && line.indexOf("姓名") > -1)) continue;
+      var p = line.split(/[,，\t;；]/).map(function(x){ return String(x || "").trim(); });
+      var sid = "", nm = "", major = "未填写";
+      if(p.length >= 4 && /^\d+$/.test(p[0]) && /^\d{6,12}$/.test(p[1])){
+        sid = p[1]; nm = p[2]; major = p[3] || "未填写";
+      } else if(p.length >= 2 && /^\d{6,12}$/.test(p[0])){
+        sid = p[0]; nm = p[1]; major = p[2] || "未填写";
+      }
+      if(sid && nm && !seen[sid]){ seen[sid] = 1; out.push({ sid:sid, name:nm, major:major }); }
+    }
+    return out;
+  }
+  function syncRosterToClassFlow(rows){
+    state.roster = rows.map(function(r){ return { "序号":rows.indexOf(r)+1, "学号":r.sid, "姓名":r.name, "专业":r.major, "状态":"正常" }; });
+    if(window.ClassFlow && window.ClassFlow.getRoster){
+      var r = window.ClassFlow.getRoster();
+      if(r && r.学生){
+        var map = {};
+        r.学生.forEach(function(s){ map[String(s.学号)] = s; });
+        rows.forEach(function(x){
+          if(map[x.sid]){ map[x.sid].姓名 = x.name; map[x.sid].专业 = x.major; }
+          else r.学生.push({ "学号":x.sid, "姓名":x.name, "专业":x.major, "状态":"正常" });
+        });
+        try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch(e){}
+      }
+    }
+  }
+  function mergeMembers(rows){
+    var c = myClass();
+    if(!c) return false;
+    if(!c.members) c.members = [];
+    var have = {};
+    c.members.forEach(function(m){ have[m.sid] = m; });
+    var added = 0;
+    rows.forEach(function(r){
+      if(!have[r.sid]){
+        c.members.push({ sid:r.sid, name:r.name, major:r.major, joinedAt:now(), status:attStatus(r.sid) });
+        have[r.sid] = true; added++;
+      } else {
+        have[r.sid].name = r.name; have[r.sid].major = r.major;
+      }
+    });
+    syncRosterToClassFlow((c.members || []).map(function(m){
+      return { sid:m.sid, name:m.name, major:m.major || "未填写" };
+    }));
+    save(); refreshAll();
+    return added;
+  }
+  function importClassRoster(){
+    if(!requireRole("teacher", "导入课程名单")) return false;
+    var text = val("isdRosterText");
+    var f = el("isdRosterFile");
+    if(!text && f && f.files && f.files[0]){
+      toast("正在读取名单文件…");
+      try {
+        var reader = new FileReader();
+        reader.onload = function(){
+          var rows = parseRosterText(reader.result);
+          var added = mergeMembers(rows);
+          toast(rows.length ? ("已解析 " + rows.length + " 条名单，新增 " + added + " 人") : "未识别到有效名单行（需含学号与姓名）", rows.length ? "" : "warn");
+        };
+        reader.readAsText(f.files[0], "utf-8");
+        return true;
+      } catch(e){ toast("文件读取失败，请改用粘贴 CSV 文本", "warn"); return false; }
+    }
+    var list = parseRosterText(text);
+    if(!list.length){ toast("请先粘贴名单或选择 CSV/TXT 文件，格式：学号,姓名,专业", "warn"); return false; }
+    var n = mergeMembers(list);
+    toast("已导入 " + list.length + " 条名单，新增 " + n + " 名学生");
+    return true;
+  }
+  function loadDemoRoster(){
+    if(!requireRole("teacher", "装载演示名单")) return false;
+    var rows = DEMO_STUDENTS.map(function(s){ return { sid:s.sid, name:s.name, major:s.major }; });
+    var n = mergeMembers(rows);
+    toast("已装载演示名单 " + rows.length + " 人（新增 " + n + " 人）");
+    return true;
+  }
+
+  /* ---------- 课堂动态密码签到 ---------- */
+  function makeSignCode(){
+    return String(1000 + Math.floor(Math.random() * 9000));
+  }
+  function publishSignin(){
+    if(!requireRole("teacher", "发布动态签到密码")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var prev = signTask(c.code);
+    if(!state.signin) state.signin = {};
+    state.signin[c.code] = {
+      code:makeSignCode(), issuedAt:now(), active:true,
+      records:(prev && prev.records) ? prev.records : {}
+    };
+    save(); renderClass(); renderAttendance(); renderQuick();
+    toast("已发布动态签到密码 " + state.signin[c.code].code + "，本班学生端将收到签到弹窗");
+    return true;
+  }
+  function closeSignin(){
+    if(!requireRole("teacher", "结束签到")) return false;
+    var c = myClass(), t = c && signTask(c.code);
+    if(!t){ toast("当前没有进行中的签到", "warn"); return false; }
+    t.active = false; save(); renderClass(); renderAttendance(); renderQuick();
+    toast("已结束本节课签到"); return true;
+  }
+  function openSigninModal(){
+    if(role() !== "student"){ toast("仅本班学生可签到", "warn"); return false; }
+    var c = myClass(), t = c && signTask(c.code);
+    if(!t || !t.active){ toast("教师尚未发布签到密码", "warn"); return false; }
+    var id = state.identity;
+    if(attStatus(id.sid) === "请假"){ toast("你已登记请假，本次免签到", "warn"); return false; }
+    if(signRec(c.code, id.sid)){ toast("你已完成本次签到", "ok"); return false; }
+    setVal("isdSignInput", "");
+    var err = el("isdSignError");
+    if(err){ err.textContent = ""; err.hidden = true; }
+    var meta = el("isdSignMeta");
+    if(meta) meta.textContent = "班级 " + c.code + " · " + (id.name || "学生") + "（" + id.sid + "）· 请输入教师现场公布的动态密码";
+    hidden(el("isdSignModal"), false);
+    var inp = el("isdSignInput");
+    if(inp && inp.focus) inp.focus();
+    return true;
+  }
+  function closeSigninModal(){ hidden(el("isdSignModal"), true); return true; }
+  function submitSignin(){
+    if(role() !== "student"){ closeSigninModal(); return false; }
+    var c = myClass(), t = c && signTask(c.code), id = state.identity;
+    if(!t || !t.active){ closeSigninModal(); toast("签到已结束", "warn"); return false; }
+    var code = val("isdSignInput");
+    if(code !== t.code){
+      var err = el("isdSignError");
+      if(err){ err.textContent = "密码不正确，请核对教师公布的 4 位动态密码"; err.hidden = false; }
+      toast("签到密码错误，请重新输入", "warn");
+      return false;
+    }
+    if(!t.records) t.records = {};
+    t.records[id.sid] = { time:now(), name:id.name, classCode:c.code };
+    save(); closeSigninModal(); renderClass(); renderAttendance(); renderQuick();
+    toast("签到成功：" + id.name + "（" + id.sid + "）");
+    return true;
+  }
+  function maybeShowSigninModal(){
+    if(role() !== "student") return false;
+    var c = myClass(), t = c && signTask(c.code), id = state.identity;
+    if(!t || !t.active || !id) return false;
+    if(attStatus(id.sid) === "请假" || signRec(c.code, id.sid)) return false;
+    return openSigninModal();
+  }
+
   /* ---------- 过程化数据入仓补丁 ---------- */
   function buildPatch(){
     syncRoster();
@@ -986,9 +1197,18 @@
       角色: id.role || "guest",
       身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 实名名单匹配 + 班级码" : "未核验"),
       生成时间: now(),
-      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果","公告","作业提交文件元信息"],
+      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果","公告","作业提交文件元信息","课堂签到时间"],
       名单: state.roster || [],
       考勤变更: state.attendance || {},
+      课堂签到: (function(){
+        var out = [];
+        for(var ck in (state.signin || {})){
+          var t = state.signin[ck];
+          out.push({ 班级码:ck, 发布时间:t.issuedAt, 状态:t.active ? "进行中" : "已结束",
+            签到记录:t.records || {} });   /* 动态密码本身不入仓 */
+        }
+        return out;
+      })(),
       举手记录: cls(state.hands),
       提问记录: cls(state.questions),
       课堂公告: cls(state.notices),
@@ -1206,6 +1426,21 @@
       '<pre id="isdPatchPreview"></pre><div class="acts"><button type="button" onclick="ISADClassroom.downloadPatch()">下载 JSON 补丁</button>' +
       '<button type="button" onclick="ISADClassroom.renderPatch()">刷新预览</button></div></div></section>' +
 
+    '<div class="isd-modal" id="isdSignModal" hidden>' +
+      '<div class="isd-modal-card">' +
+        '<span class="isd-auth-kicker">课堂点名 · 动态密码签到</span>' +
+        '<h3>请输入教师发布的签到密码</h3>' +
+        '<p class="isd-modal-meta" id="isdSignMeta"></p>' +
+        '<div class="isd-modal-body">' +
+          '<label>4 位动态密码<input type="text" id="isdSignInput" maxlength="8" inputmode="numeric" placeholder="例如 4826" ' +
+          'onkeydown="if(event.key===\'Enter\')ISADClassroom.submitSignin()"></label>' +
+          '<div class="isd-sign-error" id="isdSignError" role="alert" hidden></div>' +
+        '</div>' +
+        '<div class="isd-auth-actions"><button type="button" onclick="ISADClassroom.submitSignin()">确认签到</button>' +
+        '<button type="button" class="ghost" onclick="ISADClassroom.closeSigninModal()">稍后签到</button></div>' +
+      '</div>' +
+    '</div>' +
+
     '<div class="cf-toast" id="isdToast"></div>';
 
   function init(){
@@ -1217,7 +1452,7 @@
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
-    if(role() === "student") maybeShowNoticeModal();
+    if(role() === "student" && !maybeShowNoticeModal()) maybeShowSigninModal();
   }
 
   window.ISADClassroom = {
@@ -1226,7 +1461,11 @@
     askAI:askAI, searchKnowledge:searchKnowledge, renderAI:renderAI, renderMap:renderMap,
     answerQuiz:answerQuiz, nextQuiz:nextQuiz, raiseHand:raiseHand, cancelHand:cancelHand,
     markHand:markHand, submitQuestion:submitQuestion, pinQuestion:pinQuestion, doneQuestion:doneQuestion,
-    setAttendance:setAttendance, importRoster:importRoster, buildPatch:buildPatch,
+    setAttendance:setAttendance, importRoster:importRoster,
+    importClassRoster:importClassRoster, loadDemoRoster:loadDemoRoster, parseRosterText:parseRosterText,
+    publishSignin:publishSignin, closeSignin:closeSignin, openSigninModal:openSigninModal,
+    closeSigninModal:closeSigninModal, submitSignin:submitSignin, maybeShowSigninModal:maybeShowSigninModal,
+    buildPatch:buildPatch,
     downloadPatch:downloadPatch, renderPatch:renderPatch, refreshAll:refreshAll,
     toggleAIBubble:toggleAIBubble, onChapter:onChapter, openDanmakuPanel:openDanmakuPanel,
     copyClassCode:copyClassCode, resetClassCode:resetClassCode, renderClass:renderClass,
