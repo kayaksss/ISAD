@@ -112,10 +112,17 @@ assert("学生学号不能进入教师端", (function(){
   document.getElementById("isdCode").value = "isad-teacher-2026";
   return global.ISADClassroom.submitIdentity() === false;
 })());
-assert("错误教师口令被拒绝", (function(){
+assert("错误教师口令被拒绝且提示可见(卡片内错误条+高层级toast)", (function(){
   document.getElementById("isdSid").value = "T0001";
   document.getElementById("isdCode").value = "wrong";
-  return global.ISADClassroom.submitIdentity() === false;
+  var rejected = global.ISADClassroom.submitIdentity() === false;
+  var err = document.getElementById("isdAuthError");
+  var tip = document.getElementById("isdToast");
+  var zToast = (html.match(/\.cf-toast\{z-index:(\d+)/) || [])[1];
+  var zAuth = (html.match(/\.isd-auth\{position:fixed;inset:0;z-index:(\d+)/) || [])[1];
+  return rejected && html.indexOf('id="isdAuthError"') > -1 &&
+    Number(zToast) > Number(zAuth) && err.hidden === false &&
+    err.textContent.indexOf("核验未通过") > -1 && tip.textContent.indexOf("校验失败") > -1;
 })());
 assert("学生学号+实名核验通过", (function(){
   global.ISADClassroom.pickRole("student");
@@ -130,15 +137,17 @@ assert("学生身份锁定不可切换为教师", (function(){
   return before === "student" && picked === false && switched === false &&
     global.ISADClassroom._state().identity.role === "student";
 })());
-assert("教师工号+口令核验通过", (function(){
+assert("教师工号+口令核验通过并清除错误提示", (function(){
   var st = global.ISADClassroom._state();
   st.identity = null;
   global.ISADClassroom.pickRole("teacher");
   document.getElementById("isdName").value = "演示教师";
   document.getElementById("isdSid").value = "T0001";
   document.getElementById("isdCode").value = "isad-teacher-2026";
-  return global.ISADClassroom.submitIdentity() === true &&
+  var passed = global.ISADClassroom.submitIdentity() === true &&
     global.ISADClassroom._state().identity.role === "teacher";
+  var err = document.getElementById("isdAuthError");
+  return passed && err.hidden === true && err.textContent === "";
 })());
 assert("随堂闯关可作答", (function(){
   global.ISADClassroom.answerQuiz(0);
