@@ -35,6 +35,12 @@
     toastTimer: null,
     danmakuOn: false,
     danmakuTimer: null,
+    dmColor: "#2F4F58",
+    dmEmojis: ["👍","🎉","💡","📝","❓","✨","😊","🤔","🔥","✅","❤️","📌","👏","🌟","📚","🚀"],
+    dmPalette: [
+      {v:"#2F4F58",n:"雾蓝墨"},{v:"#5A4A63",n:"紫灰"},{v:"#7D4E49",n:"豆沙"},
+      {v:"#3E6150",n:"松绿"},{v:"#8A5A2B",n:"赭石"},{v:"#2D3440",n:"深墨"}
+    ],
     rosterView: {filter:"全部", keyword:""},
     xlsxPromise: null,
     githubToken: "",
@@ -596,7 +602,7 @@
       else if(a === "rebind") saveToRepo(true);  /* 本地目录备用路径 */
       else if(a === "send"){
         var input = byId("cfDanmakuText");
-        if(input && input.value.trim()){ shoot(input.value.trim()); input.value = ""; input.focus(); }
+        if(input && input.value.trim()){ shoot(input.value.trim(), state.dmColor); input.value = ""; input.focus(); }
         else toast("请输入弹幕内容", "warn");
       }
       else if(a === "stop"){
@@ -1156,13 +1162,33 @@
     };
   }
 
-  /* ---------------- 弹幕 ---------------- */
-  function shoot(text){
+  /* ---------------- 弹幕（支持自选颜色与 emoji） ---------------- */
+  var DM_COLOR_KEY = "isad_classflow_dm_color_v1";
+  try {
+    var savedColor = localStorage.getItem(DM_COLOR_KEY);
+    if(savedColor && /^#[0-9a-fA-F]{6}$/.test(savedColor)) state.dmColor = savedColor;
+  } catch(e){}
+  function setDanmakuColor(color){
+    if(!/^#[0-9a-fA-F]{6}$/.test(String(color || ""))) return false;
+    state.dmColor = color;
+    try { localStorage.setItem(DM_COLOR_KEY, color); } catch(e){}
+    var box = byId("cfDmColor"), input = byId("cfDanmakuText"), i, btns;
+    if(box && box.querySelectorAll){
+      btns = box.querySelectorAll("[data-dm-color]");
+      for(i=0;i<btns.length;i++){
+        btns[i].classList.toggle("on", String(btns[i].getAttribute("data-dm-color")).toLowerCase() === color.toLowerCase());
+      }
+    }
+    if(input) input.style.color = color;
+    return true;
+  }
+  function shoot(text, color){
     var layer = byId("cfDanmaku");
     if(!layer || layer.hidden || !text) return;
     var item = document.createElement("span");
     item.className = "cf-danmaku-item";
     item.textContent = text;
+    item.style.color = color || state.dmColor || "#2F4F58";
     item.style.top = (6 + Math.random() * 76) + "%";
     item.style.animationDuration = (10 + Math.random() * 5) + "s";
     layer.appendChild(item);
@@ -1198,22 +1224,49 @@
     }
   }
   function openDanmakuInput(){
+    var swatches = state.dmPalette.map(function(c){
+      return '<button type="button" class="cf-dm-swatch' +
+        (String(c.v).toLowerCase() === String(state.dmColor).toLowerCase() ? ' on' : '') +
+        '" data-dm-color="' + c.v + '" style="background:' + c.v + '" title="' + c.n + '" aria-label="' + c.n + '"></button>';
+    }).join("");
+    var emojis = state.dmEmojis.map(function(e){
+      return '<button type="button" class="cf-dm-emoji-btn" data-dm-emoji="' + e + '" title="插入 ' + e + '">' + e + '</button>';
+    }).join("");
     var body =
-      '<p class="cf-sub">弹幕仅在本机显示，不上传、不共享。输入内容后点击发送。</p>' +
-      '<label class="cf-field"><span>弹幕内容</span><input id="cfDanmakuText" type="text" maxlength="60" placeholder="例如：这道题我选 B，对吗？"></label>';
+      '<p class="cf-sub">弹幕仅在本机显示，不上传、不共享。可自选高对比文字颜色与 emoji，浅色页面也清晰可读。</p>' +
+      '<div class="cf-dm-pick"><span>弹幕颜色</span><div class="cf-dm-color" id="cfDmColor">' + swatches + '</div></div>' +
+      '<label class="cf-field"><span>弹幕内容</span><input id="cfDanmakuText" type="text" maxlength="80" placeholder="例如：这道题我选 B，对吗？💡"></label>' +
+      '<div class="cf-dm-pick"><span>常用 emoji</span><div class="cf-dm-emoji" id="cfDmEmoji">' + emojis + '</div></div>';
     var foot =
       '<button type="button" class="cf-btn" data-cf-modal="send">发送弹幕</button>' +
       '<button type="button" class="cf-btn ghost" data-cf-modal="stop">关闭弹幕</button>' +
       '<button type="button" class="cf-btn ghost" data-cf-modal="close">关闭面板</button>';
-    openModal("课堂弹幕", body, foot);
+    openModal("课堂弹幕 · 颜色与 emoji", body, foot);
     var f = byId("cfDanmakuText");
-    f.addEventListener("keydown", function(e){
-      if(e.key === "Enter"){
-        e.preventDefault();
-        if(f.value.trim()){ shoot(f.value.trim()); f.value = ""; f.focus(); }
-        else toast("请输入弹幕内容", "warn");
-      }
-    });
+    if(f){
+      f.style.color = state.dmColor;
+      f.addEventListener("keydown", function(e){
+        if(e.key === "Enter"){
+          e.preventDefault();
+          if(f.value.trim()){ shoot(f.value.trim(), state.dmColor); f.value = ""; f.focus(); }
+          else toast("请输入弹幕内容", "warn");
+        }
+      });
+    }
+    var mb = state.modal && state.modal.querySelector(".cf-modal-body");
+    if(mb){
+      mb.addEventListener("click", function(e){
+        var t = e && e.target;
+        if(!t || !t.getAttribute) return;
+        var c = t.getAttribute("data-dm-color");
+        if(c){ setDanmakuColor(c); return; }
+        var em = t.getAttribute("data-dm-emoji");
+        if(em && f){
+          f.value = (f.value + em).slice(0, 80);
+          f.focus();
+        }
+      });
+    }
   }
 
   /* ---------------- 练习入口 ---------------- */
@@ -1254,6 +1307,18 @@
     validateRows: validateRows,
     rosterJson: rosterJson,
     getRoster: function(){ return state.roster; },
-    getLiveState: function(){ return state.live; }
+    getLiveState: function(){ return state.live; },
+    setDanmakuColor: setDanmakuColor,
+    getDanmakuColor: function(){ return state.dmColor; },
+    shootDanmaku: function(text, color){ shoot(text, color); },
+    openDanmaku: function(){
+      if(!state.danmakuOn){
+        var btn = null;
+        try { btn = document.querySelector('#cfDock [data-cf="danmaku"]'); } catch(e){}
+        toggleDanmaku(btn);
+      } else {
+        openDanmakuInput();
+      }
+    }
   };
 })();
