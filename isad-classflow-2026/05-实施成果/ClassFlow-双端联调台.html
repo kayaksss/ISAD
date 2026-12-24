@@ -30,6 +30,7 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
   <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地课堂数据：发布签到 / 上课 / 发题会即时推给学生端；弹幕 / 举手 / 作答会即时汇总到教师端。课堂活跃度仅教师可见。</span>
   <label style="font-size:13px;color:#5A7578">学生端身份：
     <select id="seatSelect" onchange="switchStudent()">
+      <option value="2503408007">2503408007 · 王小予</option>
       <option value="2503408001">2503408001 · 张三</option>
       <option value="2503408002">2503408002 · 李四</option>
       <option value="2503408005">2503408005 · 孙七</option>
@@ -46,8 +47,8 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
     <iframe id="fTeacher" src="ClassFlow-交互演示.html?cfSeat=teacher"></iframe>
   </div>
   <div class="pane">
-    <div class="pane-head"><span id="stuLabel">学生端 · 2503408001 / 张三</span><small>签到、弹幕、举手、随堂作答</small></div>
-    <iframe id="fStudent" src="ClassFlow-交互演示.html?cfSeat=student&amp;cfSid=2503408001"></iframe>
+    <div class="pane-head"><span id="stuLabel">学生端 · 2503408007 / 王小予</span><small>签到、弹幕、举手、随堂作答</small></div>
+    <iframe id="fStudent" src="ClassFlow-交互演示.html?cfSeat=student&amp;cfSid=2503408007"></iframe>
   </div>
 </div>
 <script>
@@ -58,16 +59,26 @@ function switchStudent(){
   document.getElementById("stuLabel").textContent = "学生端 · " + sid + " / " + name;
   document.getElementById("fStudent").src = studentUrl(sid);
 }
+function clearSeatBuckets(storage){
+  if(!storage) return;
+  try{
+    for(var i=storage.length-1;i>=0;i--){
+      var k=storage.key(i);
+      if(k && k.indexOf("isad_classroom_local_v16")===0) storage.removeItem(k);
+    }
+  }catch(e){}
+}
 function resetBoth(){
   try{
     ["isad_classroom_shared_v16","isad_classroom_v14","isad_classroom_local_v16",
-     "isad_classflow_roster_v1","cf_mock_db_v1"].forEach(function(k){
+     "isad_classroom_migrated_v17","isad_classflow_roster_v1","cf_mock_db_v1"].forEach(function(k){
       localStorage.removeItem(k); sessionStorage.removeItem(k);
     });
+    clearSeatBuckets(sessionStorage); clearSeatBuckets(localStorage);
     var ft = document.getElementById("fTeacher"), fs = document.getElementById("fStudent");
     [ft, fs].forEach(function(f){
       try{ f.contentWindow.localStorage.removeItem("isad_classroom_shared_v16");
-           f.contentWindow.sessionStorage.removeItem("isad_classroom_local_v16"); }catch(e){}
+           clearSeatBuckets(f.contentWindow.sessionStorage); }catch(e){}
     });
   }catch(e){}
   var sid = document.getElementById("seatSelect").value;
