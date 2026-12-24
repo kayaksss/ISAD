@@ -305,4 +305,11 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
 .isd-file-row button{border:1px solid rgba(110,135,142,.45);background:var(--card,#FCFAF7);color:#5A7578;
   border-radius:7px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
 
-@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font{display:none!important}}
+/* 身份核验反馈：提示层必须高于身份遮罩(.isd-auth 9990)与公告弹窗(.isd-modal 10020) */
+.cf-toast{z-index:10030!important;font-size:15px;padding:12px 22px;max-width:min(92vw,560px);text-align:center;line-height:1.5}
+.isd-auth-error{margin:0 0 12px;padding:12px 15px;border-radius:12px;background:#FBECE7;
+  border:1px solid #E0A294;color:#8B3A2B;font-size:15px;font-weight:700;line-height:1.55;
+  box-shadow:0 6px 18px rgba(139,58,43,.12)}
+.isd-auth-error[hidden]{display:none}
+
+@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast{display:none!important}}
