@@ -296,7 +296,7 @@ assert("入仓补丁包含课堂签到记录且不含明文动态密码", (funct
 /* ===== v1.6 新增：状态分层 / 双端同步底座 / 弹幕署名 / 活跃度 / 现场发题 / 上课下课 ===== */
 var L = global.ISADLive;
 assert("实时联动模块已加载", !!L && typeof L.sendDanmaku === "function");
-assert("身份存 sessionStorage、课堂公共数据存 localStorage（双端不互相顶号）", (function(){
+assert("共享数据不含身份、本端身份独立存储（双端座位桶隔离）", (function(){
   var shared = JSON.parse(localStorage.getItem("isad_classroom_shared_v16") || "{}");
   var local = JSON.parse(sessionStorage.getItem("isad_classroom_local_v16") || "{}");
   return !shared.identity && !!local.identity && !!shared.signin && !!shared.submissions;
@@ -357,6 +357,42 @@ assert("教师上课仅已签到学生收到提醒，下课自动归档考勤与
 assert("入仓补丁包含署名弹幕、随堂作答与每节课归档", (function(){
   var p = C.buildPatch();
   return !!(p.课堂弹幕.length > 0 && p.随堂作答.length > 0 && p.每节课归档.length > 0 && p.当前课堂);
+})());
+
+/* ===== v1.7 新增：AI / 教师双来源题库 / 点选题库发题 / 教师自填限时 ===== */
+assert("AI 题库依教材知识索引生成并标注章节与来源", (function(){
+  var ai = C.ensureAIBank(true);
+  return !!(ai.length >= 9 && ai.every(function(q){
+    return q.source === "ai" && q.chapter >= 1 && q.chapter <= 9 && q.stem &&
+      (q.type === "choice" || q.type === "short");
+  }));
+})());
+assert("教师上传题库解析标明题型与章节，趣味闯关可切换来源", (function(){
+  var txt = "题型,章节,题干,选项,答案,解析\n" +
+    "选择题,3,需求规格说明书的作用？,定义可验证需求;指导设计测试;替代教师点名,1,见第3章\n" +
+    "简答题,5,简述模块化的价值,,高内聚低耦合;便于维护,见第5章";
+  var r = C.parseBankText(txt);
+  if(r.items.length !== 2 || r.errors.length) return false;
+  if(!(r.items[0].type === "choice" && r.items[0].chapter === 3 && r.items[0].answer === 0)) return false;
+  if(!(r.items[1].type === "short" && r.items[1].chapter === 5)) return false;
+  C._state().questionBank.teacher = r.items;
+  C.setQuizSource("teacher");
+  return C.quizBank().length === 2;
+})());
+assert("教师点选题库指定题目，自填数字与分钟单位成为作答截止时间", (function(){
+  if(!loginTeacher()) return false;
+  setField("isdTaskLimitNum", "2"); setField("isdTaskLimitUnit", "min");
+  var q = C._state().questionBank.teacher[0];
+  if(!L.publishBankTask(q.id)) return false;
+  var t = C._state().liveTask;
+  return !!(t && t.source === "teacher" && t.chapter === 3 && t.limitSec === 120 &&
+    t.deadline - Date.parse(t.startedAt) >= 119000);
+})());
+assert("作答超时后自动截止且拒绝提交", (function(){
+  if(!loginStudent("ISAD-2026")) return false;
+  C._state().liveTask.deadline = Date.now() - 5000;
+  L.openTaskModal();
+  return C._state().liveTask.status === "expired" && L.submitTaskChoice(0) === false;
 })());
 
 /* 验证 mock 云端数据库链路 */
