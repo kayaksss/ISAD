@@ -1184,7 +1184,14 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
 .isd-file-row button{border:1px solid rgba(110,135,142,.45);background:var(--card,#FCFAF7);color:#5A7578;
   border-radius:7px;padding:3px 9px;font:inherit;font-size:12px;cursor:pointer}
 
-@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font{display:none!important}}
+/* 身份核验反馈：提示层必须高于身份遮罩(.isd-auth 9990)与公告弹窗(.isd-modal 10020) */
+.cf-toast{z-index:10030!important;font-size:15px;padding:12px 22px;max-width:min(92vw,560px);text-align:center;line-height:1.5}
+.isd-auth-error{margin:0 0 12px;padding:12px 15px;border-radius:12px;background:#FBECE7;
+  border:1px solid #E0A294;color:#8B3A2B;font-size:15px;font-weight:700;line-height:1.55;
+  box-shadow:0 6px 18px rgba(139,58,43,.12)}
+.isd-auth-error[hidden]{display:none}
+
+@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast{display:none!important}}
 
 </style>
 <style>
@@ -3722,6 +3729,17 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var t = document.getElementById("isdToast");
     if(t){ t.textContent = msg; t.className = "cf-toast show " + (level || ""); setTimeout(function(){ t.className = "cf-toast"; }, 2600); }
   }
+  /* 身份核验失败：除悬浮提示外，在核验卡片内直接显示醒目错误条，避免被遮罩层级挡住 */
+  function authError(msg){
+    var box = el("isdAuthError");
+    if(box){ box.textContent = "核验未通过：" + msg; box.hidden = false; }
+    toast(msg, "warn");
+    return false;
+  }
+  function clearAuthError(){
+    var box = el("isdAuthError");
+    if(box){ box.textContent = ""; box.hidden = true; }
+  }
   function el(id){ return document.getElementById(id); }
   function hidden(node, on){ if(node) node.hidden = !!on; }
   function val(id){ var n = el(id); return n && n.value ? String(n.value).trim() : ""; }
@@ -3793,7 +3811,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var hint = el("isdAuthHint");
     if(hint){
       hint.textContent = state.draftRole === "teacher"
-        ? "教师入口：工号 T0001 + 口令，核验通过后自动创建/绑定班级码，可邀请全班学生加入。"
+        ? "教师入口：工号 T0001 + 演示口令 isad-teacher-2026，核验通过后自动创建/绑定班级码，可邀请全班学生加入。"
         : "学生入口：学号 + 实名 + 教师给出的班级码（演示班级码 ISAD-2026）；核验后身份锁定。";
     }
     var lock = el("isdLockNote");
@@ -3801,32 +3819,33 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   }
   function pickRole(next){
     if(state.identity){ toast("身份已锁定；学生不可切换为教师，教师退出需再次确认", "warn"); return false; }
+    clearAuthError();
     state.draftRole = next;
     save(); renderAuth(); return true;
   }
   function submitIdentity(){
-    if(state.identity){ toast("已完成身份认证，无需重复提交", "warn"); return false; }
+    if(state.identity){ return authError("已完成身份认证，无需重复提交"); }
     var name = val("isdName"), sid = val("isdSid"), code = val("isdCode");
     var joinCode = (val("isdClassCode") || state.classCode || DEMO_CLASS_CODE).toUpperCase();
-    if(!name){ toast("请填写实名后再进入课堂", "warn"); return false; }
+    if(!name){ return authError("请填写实名后再进入课堂"); }
     var course = val("isdCourse") || COURSE;
     var className = val("isdClass") || CLASS_NAME;
     if(state.draftRole === "student"){
       if(/^T\d{3,5}$/i.test(sid)){
-        toast("教师工号不能用于学生身份；请使用教师入口并通过口令验证", "warn"); return false;
+        return authError("教师工号不能用于学生身份；请使用教师入口并通过口令验证");
       }
-      if(!/^\d{8,12}$/.test(sid)){ toast("学号需为 8–12 位数字", "warn"); return false; }
+      if(!/^\d{8,12}$/.test(sid)){ return authError("学号需为 8–12 位数字"); }
       var hit = findStudent(sid, name);
-      if(!hit){ toast("学号与实名未匹配课程名单，学生身份核验失败", "warn"); return false; }
+      if(!hit){ return authError("学号与实名未匹配课程名单，学生身份核验失败"); }
       var clsObj = state.classes[joinCode];
-      if(!clsObj){ toast("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码", "warn"); return false; }
+      if(!clsObj){ return authError("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码"); }
       /* 防止同一学号冒充加入多个班级 */
       var other = null;
       for(var ck in state.classes){
         var c = state.classes[ck];
         if(ck !== joinCode && c.members && c.members.some(function(m){ return m.sid === sid; })) other = c;
       }
-      if(other){ toast("该学号已加入「" + other.className + "」，如需转班请联系教师", "warn"); return false; }
+      if(other){ return authError("该学号已加入「" + other.className + "」，如需转班请联系教师"); }
       var already = clsObj.members && clsObj.members.some(function(m){ return m.sid === sid; });
       if(!already){
         if(!clsObj.members) clsObj.members = [];
@@ -3838,10 +3857,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true };
     } else {
       if(/^\d{8,12}$/.test(sid)){
-        toast("学生学号不能进入教师端；请使用工号与教师口令", "warn"); return false;
+        return authError("学生学号不能进入教师端；请使用工号与教师口令");
       }
-      if(!/^T\d{3,5}$/i.test(sid)){ toast("教师工号格式应为 T0001 形式", "warn"); return false; }
-      if(!code || !checkTeacherCode(code)){ toast("教师工号或口令校验失败，教师身份未授予", "warn"); return false; }
+      if(!/^T\d{3,5}$/i.test(sid)){ return authError("教师工号格式应为 T0001 形式"); }
+      if(!code || !checkTeacherCode(code)){ return authError("教师工号或口令校验失败，教师身份未授予"); }
       var mine = null;
       for(var k in state.classes){
         if(String(state.classes[k].teacherSid).toUpperCase() === sid.toUpperCase()){ mine = state.classes[k]; break; }
@@ -3858,6 +3877,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       state.identity = { role:"teacher", name:name, sid:sid.toUpperCase(), course:mine.course,
         className:mine.className, teacherName:name, classCode:mine.code, time:now(), locked:true };
     }
+    clearAuthError();
     state.draftCode = code;
     state.patchCount++;
     save(); renderIdentity(); renderAuth(); refreshAll();
@@ -4649,6 +4669,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         '<label class="isd-auth-wide">课程<input type="text" id="isdCourse" value="' + COURSE + '"></label>' +
         '<label class="isd-auth-wide">课程班级<input type="text" id="isdClass" value="' + CLASS_NAME + '"></label>' +
         '<p class="isd-auth-hint" id="isdAuthHint"></p>' +
+        '<div class="isd-auth-error" id="isdAuthError" role="alert" aria-live="assertive" hidden></div>' +
         '<div class="isd-auth-actions">' +
           '<button type="button" onclick="ISADClassroom.submitIdentity()">核验并进入课堂</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">教师退出</button>' +
