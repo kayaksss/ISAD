@@ -1,8 +1,10 @@
 /* ===========================================================
-   ClassFlow v1.4 · 学生中心课堂增强层
+   ClassFlow v1.6 · 学生中心课堂增强层
    班级码 / 身份可信核验 / 常驻 AI 助学 / 教材壳内章节
    举手 / 高能提问 / 随堂闯关 / 考勤 / 公告弹窗 / 作业与文件登记
    弹幕颜色与 emoji 入口 / 过程化数据入仓
+   v1.6 状态分层：身份存 sessionStorage（各端隔离），课堂公共数据存
+   localStorage + BroadcastChannel（双端实时同步），支持双端同屏联调台
    依赖：window.ClassFlow、window.ISAD_KNOWLEDGE_INDEX、window.ISAD_CHAPTERS、window.ISAD_PAGES
    边界：全部为本地演示态；文件上传仅做浏览器本地登记与缓存，不连接生产云端或服务端鉴权
    =========================================================== */
@@ -10,6 +12,14 @@
   "use strict";
 
   var KEY = "isad_classroom_v14";
+  var SHARED_KEY = "isad_classroom_shared_v16";
+  var LOCAL_KEY  = "isad_classroom_local_v16";
+  var LEGACY_KEY = "isad_classroom_v14";
+  var CHANNEL    = "isad-classflow-v16";
+  var SHARED_FIELDS = ["version","classes","roster","attendance","hands","questions",
+    "notices","assignments","submissions","readNotices","signin","danmaku",
+    "lesson","liveTask","taskAnswers","sessions","patchCount"];
+  var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","chapter"];
   var ROSTER_KEY = "isad_classflow_roster_v1";
   var COURSE = "信息系统分析与设计";
   var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
@@ -81,9 +91,10 @@
   }
   function fresh(){
     return {
-      version:"1.5", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
+      version:"1.6", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
       classes: makeDefaultClasses(), roster:[], attendance:{}, hands:[], questions:[],
       notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
+      danmaku:[], lesson:null, liveTask:null, taskAnswers:[], sessions:[],
       quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0, chapter:0
     };
   }
@@ -95,21 +106,68 @@
     };
     return c;
   }
+  function safeGet(storage, k){ try { return storage ? storage.getItem(k) : null; } catch(e){ return null; } }
+  function safeSet(storage, k, v){ try { if(!storage) return false; storage.setItem(k, String(v)); return true; } catch(e){ return false; } }
+  function readShared(){
+    var raw = safeGet(localStorage, SHARED_KEY), d = null;
+    try { d = raw ? JSON.parse(raw) : null; } catch(e){ d = null; }
+    if(!d || typeof d !== "object"){
+      var old = safeGet(localStorage, LEGACY_KEY);
+      try { if(old) d = JSON.parse(old); } catch(e){}
+    }
+    var base = fresh();
+    if(!d || typeof d !== "object") return base;
+    SHARED_FIELDS.forEach(function(k){ if(d[k] === undefined) d[k] = base[k]; });
+    if(!d.classes || !Object.keys(d.classes).length) d.classes = makeDefaultClasses();
+    return d;
+  }
+  function readLocal(){
+    var raw = safeGet(sessionStorage, LOCAL_KEY), d = null;
+    try { d = raw ? JSON.parse(raw) : null; } catch(e){ d = null; }
+    if(!d || typeof d !== "object"){
+      var old = safeGet(localStorage, LEGACY_KEY);
+      if(old){ try { var o = JSON.parse(old); d = {}; SESSION_FIELDS.forEach(function(k){ d[k] = o[k]; }); } catch(e){} }
+    }
+    var base = fresh();
+    if(!d || typeof d !== "object") return base;
+    SESSION_FIELDS.forEach(function(k){ if(d[k] === undefined) d[k] = base[k]; });
+    return d;
+  }
   function load(){
-    try {
-      var raw = localStorage.getItem(KEY);
-      var d = raw ? JSON.parse(raw) : null;
-      if(!d || typeof d !== "object") return fresh();
-      var base = fresh();
-      Object.keys(base).forEach(function(k){ if(d[k] === undefined) d[k] = base[k]; });
-      if(!d.classes || !Object.keys(d.classes).length) d.classes = makeDefaultClasses();
-      return d;
-    } catch(e){ return fresh(); }
+    var s = readShared(), l = readLocal(), out = {};
+    SHARED_FIELDS.forEach(function(k){ out[k] = s[k]; });
+    SESSION_FIELDS.forEach(function(k){ out[k] = l[k]; });
+    return out;
   }
   var state = load();
+  var bc = null;
+  try { if(typeof BroadcastChannel === "function") bc = new BroadcastChannel(CHANNEL); } catch(e){}
+  function broadcast(){
+    if(!bc) return;
+    try { bc.postMessage({ type:"sync", seat:uid("seat"), at:now() }); } catch(e){}
+  }
   function save(){
-    try { localStorage.setItem(KEY, JSON.stringify(state)); return true; }
-    catch(e){ return false; }
+    var shared = {}, local = {};
+    SHARED_FIELDS.forEach(function(k){ shared[k] = state[k]; });
+    SESSION_FIELDS.forEach(function(k){ local[k] = state[k]; });
+    var ok1 = safeSet(localStorage, SHARED_KEY, JSON.stringify(shared));
+    var ok2 = safeSet(sessionStorage, LOCAL_KEY, JSON.stringify(local));
+    broadcast();
+    return ok1 && ok2;
+  }
+  function reloadShared(){
+    var s = readShared(), l = readLocal();
+    SHARED_FIELDS.forEach(function(k){ state[k] = s[k]; });
+    SESSION_FIELDS.forEach(function(k){ if(state[k] === undefined || k === "identity") state[k] = l[k]; });
+    if(window.ISADLive) window.ISADLive.onExternalSync();
+    refreshAll();
+    return true;
+  }
+  function resetDemo(){
+    try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(LEGACY_KEY); sessionStorage.removeItem(LOCAL_KEY); } catch(e){}
+    state = fresh(); save(); refreshAll();
+    if(window.ISADLive && window.ISADLive.onExternalSync) window.ISADLive.onExternalSync();
+    return true;
   }
   function toast(msg, level){
     if(window.ClassFlow && window.ClassFlow.__toast){ window.ClassFlow.__toast(msg, level); return; }
@@ -369,7 +427,8 @@
   function closePanels(){
     ["isdAIPanel","isdMapPanel","isdQuizPanel","isdHandPanel","isdAskPanel","isdQWallPanel",
      "isdAttPanel","isdPatchPanel","isdClassPanel","isdNoticePanel","isdNoticeStuPanel",
-     "isdAssignPanel","isdAssignStuPanel","isdSubPanel"].forEach(function(id){
+     "isdAssignPanel","isdAssignStuPanel","isdSubPanel",
+     "isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel"].forEach(function(id){
       hidden(el(id), true);
     });
   }
@@ -1197,9 +1256,21 @@
       角色: id.role || "guest",
       身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 实名名单匹配 + 班级码" : "未核验"),
       生成时间: now(),
-      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果","公告","作业提交文件元信息","课堂签到时间"],
+      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","弹幕内容与发送时间",
+        "课堂活跃度统计（仅教师可见）","随堂题目作答","上课/下课与每节课考勤活跃归档",
+        "公告","作业提交文件元信息","课堂签到时间"],
       名单: state.roster || [],
       考勤变更: state.attendance || {},
+      课堂弹幕: cls(state.danmaku),
+      当前课堂: state.lesson || null,
+      随堂题目: state.liveTask ? { 题干:state.liveTask.stem, 类型:state.liveTask.type,
+        发布教师:state.liveTask.teacher, 发布时间:state.liveTask.time, 状态:state.liveTask.status } : null,
+      随堂作答: cls(state.taskAnswers).map(function(a){
+        return { 题目:a.taskId, 学号:a.sid, 姓名:a.name, 选择:a.choice, 简答文本:a.text,
+          文件:(a.files || []).map(function(f){ return { 名称:f.name, 类型:f.kindLabel, 大小:f.sizeText }; }),
+          时间:a.time, 评分:a.grade, 评语:a.comment };
+      }),
+      每节课归档: (state.sessions || []).filter(function(s){ return s.classCode === (id.classCode || state.classCode); }),
       课堂签到: (function(){
         var out = [];
         for(var ck in (state.signin || {})){
@@ -1443,6 +1514,63 @@
 
     '<div class="cf-toast" id="isdToast"></div>';
 
+  /* ---------- 双端联调专用入座：?cfSeat=teacher / ?cfSeat=student&cfSid=... ----------
+     仅用于本地演示与同屏联调；真实部署必须移除 URL 自动授予身份的入口 */
+  function autoSeat(){
+    try {
+      var search = (window.location && window.location.search) || "";
+      var q = null;
+      if(typeof URLSearchParams === "function") q = new URLSearchParams(search);
+      if(!q) return false;
+      var seat = q.get("cfSeat");
+      if(!seat) return false;
+      if(seat === "teacher"){
+        if(state.identity && state.identity.role === "teacher") return true;
+        if(!checkTeacherCode("isad-teacher-2026")) return false;
+        var c = state.classes[DEMO_CLASS_CODE];
+        if(!c){
+          c = { code:DEMO_CLASS_CODE, teacherSid:"T0001", teacherName:"演示教师",
+            course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
+          state.classes[DEMO_CLASS_CODE] = c;
+        }
+        state.identity = { role:"teacher", name:"演示教师", sid:"T0001", course:c.course,
+          className:c.className, teacherName:"演示教师", classCode:c.code, time:now(), locked:true };
+        state.draftRole = "teacher";
+        save(); return true;
+      }
+      if(seat === "student"){
+        var sid = q.get("cfSid") || "2503408001", hit = null;
+        DEMO_STUDENTS.forEach(function(s){ if(s.sid === sid) hit = s; });
+        if(!hit) return false;
+        var cc = (q.get("cfClass") || DEMO_CLASS_CODE).toUpperCase();
+        var clsObj = state.classes[cc];
+        if(!clsObj){
+          clsObj = { code:cc, teacherSid:"T0001", teacherName:"演示教师",
+            course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
+          state.classes[cc] = clsObj;
+        }
+        if(!clsObj.members) clsObj.members = [];
+        if(!clsObj.members.some(function(m){ return m.sid === sid; })){
+          clsObj.members.push({ sid:hit.sid, name:hit.name, major:hit.major, joinedAt:now(), status:"正常" });
+        }
+        state.classCode = cc;
+        state.draftRole = "student";
+        state.identity = { role:"student", name:hit.name, sid:hit.sid, major:hit.major,
+          course:clsObj.course, className:clsObj.className, teacherName:clsObj.teacherName,
+          classCode:cc, time:now(), locked:true };
+        save(); return true;
+      }
+    } catch(e){}
+    return false;
+  }
+  function listenSync(){
+    try {
+      if(bc) bc.onmessage = function(){ reloadShared(); };
+      window.addEventListener("storage", function(e){
+        if(e && (e.key === SHARED_KEY || e.key === null)) reloadShared();
+      });
+    } catch(e){}
+  }
   function init(){
     if(document.body && !el("isdAuth")) document.body.insertAdjacentHTML("beforeend", AUTH_HTML + AI_BUBBLE_HTML + DOCK_HTML + PANELS_HTML);
     var bar = null;
@@ -1451,7 +1579,9 @@
     var header = null;
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
+    autoSeat(); listenSync();
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
+    if(window.ISADLive) window.ISADLive.init();
     if(role() === "student" && !maybeShowNoticeModal()) maybeShowSigninModal();
   }
 
@@ -1474,7 +1604,9 @@
     publishAssignment:publishAssignment, deleteAssignment:deleteAssignment,
     submitAssignment:submitAssignment, openSubmissions:openSubmissions,
     gradeSubmission:gradeSubmission, downloadSubmissionFile:downloadSubmissionFile,
-    _state:function(){ return state; }
+    reloadShared:reloadShared, resetDemo:resetDemo, autoSeat:autoSeat,
+    PANEL_ACCESS:{ public:PUBLIC_PANELS, teacher:TEACHER_PANELS, student:STUDENT_PANELS },
+    _state:function(){ return state; }, _save:save, _broadcast:broadcast
   };
 
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
