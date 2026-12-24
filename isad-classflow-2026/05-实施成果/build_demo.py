@@ -16,6 +16,10 @@
 """
 import os, io, re, json, subprocess
 import html as htmlmod
+try:
+    from urllib.parse import quote as urlquote
+except ImportError:
+    from urllib import quote as urlquote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
@@ -31,10 +35,20 @@ def read(p):
 
 
 PAGES = "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/"
+PAGES_KEY = {
+    "课程实验环境.html": "lab",
+    "project-packs.html": "packs",
+    "lab-redesign.html": "redesign"
+}
+PAGES_TITLE = {
+    "lab": "课程实验环境",
+    "packs": "三套贯穿式场景项目包",
+    "redesign": "实验体系重构 · 抗 AI 代做"
+}
 
 
 def clean_html(src, rewrite_assets=True):
-    """清理教材 HTML：去编辑器属性/脚本，章节链接改为壳内跳转，资源链接指向 Pages。"""
+    """清理教材 HTML：去编辑器属性/脚本；教材内部页面全部映射到统一页壳，杜绝 404。"""
     m = re.search(r"<body[^>]*>(.*)</body>", src, re.S)
     body = m.group(1) if m else src
     body = re.sub(r"\s+data-page-node-id=\"[^\"]*\"", "", body)
@@ -44,14 +58,24 @@ def clean_html(src, rewrite_assets=True):
         href = mm.group(1)
         if href.startswith("#") or "://" in href or href.startswith("javascript:"):
             return mm.group(0)
-        ch = re.match(r"ch(\d+)\.html(?:#.*)?$", href)
+        h = href.replace("./", "", 1)
+        ch = re.match(r"ch(\d+)\.html(?:#.*)?$", h)
         if ch:
             n = str(int(ch.group(1)))
             return 'href="#chapter-%s" data-chapter="%s"' % (n, n)
-        if href == "index.html":
+        if h == "index.html":
             return 'href="#home" data-home="1"'
-        if href.endswith(".html") or ".html#" in href:
-            return 'href="' + PAGES_ROOT + href + '" target="_blank" rel="noopener"'
+        base = h.split("#", 1)[0]
+        base = base[3:] if base.startswith("../") else base
+        if base in PAGES_KEY:
+            return 'href="#page-%s" data-page="%s"' % (PAGES_KEY[base], PAGES_KEY[base])
+        if base.endswith("appendix.html"):
+            # ../pages/appendix.html 相对 html教材/index.html 解析为仓库根 pages/appendix.html
+            suffix = ("#" + h.split("#", 1)[1]) if "#" in h else ""
+            return 'href="' + PAGES_ROOT + "pages/appendix.html" + suffix + '" target="_blank" rel="noopener"'
+        if base.endswith(".html"):
+            suffix = ("#" + h.split("#", 1)[1]) if "#" in h else ""
+            return 'href="' + PAGES + urlquote(base) + suffix + '" target="_blank" rel="noopener"'
         return mm.group(0)
 
     body = re.sub(r'href="([^"]+)"', href_repl, body)
@@ -59,15 +83,13 @@ def clean_html(src, rewrite_assets=True):
     if rewrite_assets:
         def src_repl(mm):
             val = mm.group(1)
-            if "://" in val:
+            if "://" in val or val.startswith("data:"):
                 return mm.group(0)
             if val.startswith("../"):
                 val = val[3:]
             elif val.startswith("./"):
                 val = val[2:]
-            else:
-                return mm.group(0)
-            return 'src="' + PAGES_ROOT + val + '"'
+            return 'src="' + PAGES + urlquote(val) + '"'
         body = re.sub(r'src="([^"]+)"', src_repl, body)
     return body
 
@@ -85,20 +107,21 @@ def split_home_body():
     return header, body.replace(header, "", 1) if header else body
 
 
+def fetch_remote(name):
+    try:
+        p = subprocess.run(
+            ["curl", "-sS", "--ssl-no-revoke", "-m", "30", PAGES + urlquote(name)],
+            capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45
+        )
+        return p.stdout or ""
+    except Exception:
+        return ""
+
+
 def fetch_chapter(n):
     """优先本地章节；缺失章节从 Pages 拉取，保证九章都能在同一壳内阅读。"""
     local = os.path.join(os.path.dirname(TEXTBOOK), "ch%02d.html" % n)
-    if os.path.exists(local):
-        src = read(local)
-    else:
-        try:
-            p = subprocess.run(
-                ["curl", "-sS", "--ssl-no-revoke", "-m", "30", PAGES_ROOT + "ch%02d.html" % n],
-                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=45
-            )
-            src = p.stdout or ""
-        except Exception:
-            src = ""
+    src = read(local) if os.path.exists(local) else fetch_remote("ch%02d.html" % n)
     body = clean_html(src)
     body = re.sub(r'<header class="topbar"[^>]*>[\s\S]*?</header>', "", body)
     return body
@@ -108,6 +131,16 @@ def build_chapters():
     out = {}
     for n in range(1, 10):
         out[str(n)] = fetch_chapter(n)
+    return out
+
+
+def build_pages():
+    """把实验环境、项目包、实验体系三个专题页也内联进统一壳，消除外链 404。"""
+    out = {}
+    for fname, key in PAGES_KEY.items():
+        body = clean_html(fetch_remote(fname))
+        body = re.sub(r'<header class="topbar"[^>]*>[\s\S]*?</header>', "", body)
+        out[key] = body
     return out
 
 
@@ -182,6 +215,9 @@ knowledge_script = "window.ISAD_KNOWLEDGE_INDEX = " + json.dumps(knowledge_index
 topbar_html, real_body = split_home_body()
 chapters = build_chapters()
 chapter_script = "window.ISAD_CHAPTERS = " + json.dumps(chapters, ensure_ascii=False).replace("</", "<\\/") + ";"
+pages = build_pages()
+page_script = "window.ISAD_PAGES = " + json.dumps(pages, ensure_ascii=False).replace("</", "<\\/") + ";" \
+              + "window.ISAD_PAGE_TITLES = " + json.dumps(PAGES_TITLE, ensure_ascii=False) + ";"
 try:
     real_app_js = read(REAL_APP)
 except Exception:
@@ -635,7 +671,7 @@ DEMO_JS = r"""
     toast('教师口令「'+code+'」校验结果：'+(ok?'通过 ✓':'拒绝 ✗'),ok?'ok':'warn');
   };
   window.CFDemo.resetAll=function(){
-    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
+    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13','isad_classroom_v14','isad_classflow_dm_color_v1'].forEach(function(k){localStorage.removeItem(k);});}catch(e){}
     location.reload();
   };
 })();
@@ -759,6 +795,8 @@ CHAPTER_CSS = r"""
 SHELL_JS = r"""
 (function(){
   var chapters = window.ISAD_CHAPTERS || {};
+  var pages = window.ISAD_PAGES || {};
+  var pageTitles = window.ISAD_PAGE_TITLES || {};
   var idx = window.ISAD_KNOWLEDGE_INDEX || [];
   function el(id){ return document.getElementById(id); }
   function esc(s){ return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -775,16 +813,25 @@ SHELL_JS = r"""
     return "<main class='content'><h1>" + esc(e.title) + "</h1><p>" + esc(e.summary) + "</p>" +
       "<h3>本节要点</h3><ul>" + secs + "</ul><h3>核心术语</h3><ul>" + terms + "</ul></main>";
   }
-  function showChapter(n){
-    n = String(n || "");
-    var home = el("isdHome"), view = el("isdChapterView"), body = el("isdChapterBody"), title = el("isdChapterTitle");
+  function enter(bodyHtml, title, current, chapterNo){
+    var home = el("isdHome"), view = el("isdChapterView"), body = el("isdChapterBody"), t = el("isdChapterTitle");
     if(!home || !view || !body) return;
     home.hidden = true; view.hidden = false;
-    body.innerHTML = chapters[n] || fallback(n);
-    if(title) title.textContent = titleOf(n);
-    if(window.ISADClassroom && window.ISADClassroom.onChapter) window.ISADClassroom.onChapter(n);
+    body.innerHTML = bodyHtml;
+    if(t) t.textContent = title;
+    if(window.ISADClassroom && window.ISADClassroom.onChapter) window.ISADClassroom.onChapter(chapterNo);
     if(window.scrollTo) { try { window.scrollTo(0,0); } catch(e2){} }
-    window.ISADView.current = n;
+    window.ISADView.current = current;
+  }
+  function showChapter(n){
+    n = String(n || "");
+    enter(chapters[n] || fallback(n), titleOf(n), n, n);
+  }
+  function showPage(key){
+    key = String(key || "");
+    var bodyHtml = pages[key] || "<main class='content'><h1>" + esc(pageTitles[key] || "教材专题") +
+      "</h1><p>该专题内容暂未载入，请返回门户。</p></main>";
+    enter(bodyHtml, pageTitles[key] || "教材专题", "page:" + key, 0);
   }
   function showHome(){
     var home = el("isdHome"), view = el("isdChapterView");
@@ -793,19 +840,41 @@ SHELL_JS = r"""
     if(window.ISADClassroom && window.ISADClassroom.onChapter) window.ISADClassroom.onChapter(0);
     window.ISADView.current = 0;
   }
+  function resolvePracticeHref(href){
+    href = String(href || "");
+    var ch = href.match(/ch(\d+)\.html/i);
+    if(ch) return { chapter: String(parseInt(ch[1],10)) };
+    var files = {"课程实验环境.html":"lab","project-packs.html":"packs","lab-redesign.html":"redesign"};
+    for(var f in files){ if(href.indexOf(encodeURIComponent(f)) > -1 || href.indexOf(f) > -1) return { page: files[f] }; }
+    return null;
+  }
   function route(){
     var h = String((window.location && window.location.hash) || "");
     var m = h.match(/^#chapter-(\d+)/);
-    if(m) showChapter(m[1]); else showHome();
+    if(m){ showChapter(m[1]); return; }
+    var p = h.match(/^#page-([a-z]+)/);
+    if(p){ showPage(p[1]); return; }
+    showHome();
   }
-  window.ISADView = { showChapter:showChapter, showHome:showHome, route:route, current:0 };
+  window.ISADView = { showChapter:showChapter, showPage:showPage, showHome:showHome, route:route, current:0 };
   document.addEventListener("click", function(e){
     var target = e && e.target;
     if(!target || !target.closest) return;
     var c = target.closest("[data-chapter]");
     if(c){ if(e.preventDefault) e.preventDefault(); showChapter(c.getAttribute("data-chapter")); return; }
+    var pg = target.closest("[data-page]");
+    if(pg){ if(e.preventDefault) e.preventDefault(); showPage(pg.getAttribute("data-page")); return; }
     var h = target.closest("[data-home]");
-    if(h){ if(e.preventDefault) e.preventDefault(); showHome(); }
+    if(h){ if(e.preventDefault) e.preventDefault(); showHome(); return; }
+    /* 拦截 ClassFlow 悬浮条「练习入口」等旧相对路径链接，全部改为壳内切换 */
+    var card = target.closest(".cf-practice-card, a[href*='.html']");
+    if(card){
+      var hit = resolvePracticeHref(card.getAttribute("href"));
+      if(hit){
+        if(e.preventDefault) e.preventDefault();
+        if(hit.chapter) showChapter(hit.chapter); else showPage(hit.page);
+      }
+    }
   });
   window.addEventListener("hashchange", route);
   route();
@@ -880,12 +949,15 @@ html = """<!doctype html>
 <script>
 %s
 </script>
+<script>
+%s
+</script>
 </body>
 </html>
 """ % (base_css, enhance_css, DEMO_CSS, THEME_CSS, FUN_CSS, classroom_css, CHAPTER_CSS,
        topbar_html, real_body, CHAPTER_VIEW_HTML, DEMO_HTML,
        MOCK, real_app_js, cloud_js, app_js + "\n" + DEMO_JS + "\n" + FUN_JS,
-       knowledge_script, chapter_script, classroom_js, SHELL_JS)
+       knowledge_script, chapter_script, page_script, classroom_js, SHELL_JS)
 
 out = os.path.join(HERE, "ClassFlow-交互演示.html")
 with io.open(out, "w", encoding="utf-8") as f:
