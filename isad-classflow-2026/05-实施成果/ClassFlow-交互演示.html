@@ -1267,6 +1267,47 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
   text-align:center;letter-spacing:.5px;position:sticky;top:0;z-index:9600}
 .isd-lesson-banner[hidden]{display:none}
 .isd-modal-card.wide{max-width:640px}
+/* ---------- v1.7 双来源题库 / 限时作答 ---------- */
+.isd-quiz-src{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.isd-quiz-src span{font-size:13px;color:#7A756D;font-weight:700}
+.isd-quiz-src button{border:1px solid rgba(110,135,142,.4);border-radius:9px;padding:6px 11px;
+  font:inherit;font-size:13px;background:#FCFAF7;color:#5A7578;cursor:pointer}
+.isd-quiz-src button.on{background:#6E878E;color:#fff;border-color:#6E878E;font-weight:700}
+.isd-quiz-meta{display:inline-block;margin-bottom:8px;padding:4px 10px;border-radius:8px;
+  background:rgba(143,175,166,.16);color:#4A666B;font-size:12px;font-weight:700}
+.isd-limit-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:12px 14px;margin:10px 0;
+  border-radius:12px;background:rgba(191,165,112,.12);border:1px solid rgba(191,165,112,.4)}
+.isd-limit-bar b{font-size:14px;color:#6A5427}
+.isd-limit-bar input{width:94px;border:1px solid rgba(110,135,142,.45);border-radius:9px;padding:7px 10px;
+  font:inherit;font-size:16px;font-weight:700;background:#fff;color:#3F5B60}
+.isd-limit-bar select{border:1px solid rgba(110,135,142,.45);border-radius:9px;padding:7px 10px;
+  font:inherit;font-size:14px;background:#fff;color:#3F5B60}
+.isd-limit-bar small{font-size:12px;color:#7A756D}
+.isd-bank-filter{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:8px 0}
+.isd-bank-filter select{border:1px solid var(--line,#E0DAD0);border-radius:9px;padding:7px 10px;
+  font:inherit;font-size:13px;background:#fff;color:#3F5B60}
+.isd-bank-filter button{padding:7px 11px;font-size:13px}
+.isd-bank-pick{max-height:360px;overflow:auto;display:flex;flex-direction:column;gap:8px;margin:8px 0 14px}
+.isd-bank-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:10px 13px;
+  border-radius:11px;background:var(--card,#FCFAF7);border:1px solid var(--line,#E0DAD0);font-size:14px}
+.isd-bank-row b{display:block;color:#3F4A4E;line-height:1.5;margin:5px 0 3px}
+.isd-bank-row small{display:block;font-size:12px;color:#7A756D;line-height:1.55}
+.isd-bank-row .tag{margin-right:5px;font-size:11px}
+.isd-bank-row button{flex:0 0 auto;border:0;border-radius:9px;padding:8px 12px;font:inherit;font-size:13px;
+  font-weight:700;cursor:pointer;background:#6E878E;color:#fff}
+.isd-bank-row button.ghost{background:rgba(110,135,142,.16);color:#5A7578}
+.isd-bank-sum{display:flex;align-items:center;gap:14px;flex-wrap:wrap;padding:10px 14px;border-radius:11px;
+  background:rgba(143,175,166,.15);font-size:14px;color:#3F5B60}
+.isd-bank-sum b{font-size:18px;color:#8B5E3C}
+.isd-bank-sum button{margin-left:auto;border:0;border-radius:9px;padding:8px 13px;font:inherit;font-size:13px;
+  font-weight:700;cursor:pointer;background:#6E878E;color:#fff}
+.isd-bank-tpl{font-family:ui-monospace,Consolas,monospace;font-size:12px;line-height:1.7;white-space:pre-wrap;
+  word-break:break-all;padding:9px 11px;border-radius:9px;background:#F4F0E8;color:#5A5750;margin:6px 0 10px}
+.isd-task-countdown{padding:9px 14px;border-radius:10px;background:rgba(191,165,112,.18);
+  color:#6A5427;font-size:14px;font-weight:700;margin-bottom:12px;text-align:center}
+.isd-task-countdown b{font-size:24px;font-family:ui-monospace,Consolas,monospace;letter-spacing:2px;color:#8B5E3C}
+.isd-count-line{margin-top:8px;font-size:13px;color:#6E6A63}
+.isd-count-line b{color:#8B5E3C;font-size:15px}
 @media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner{display:none!important}}
 
 </style>
@@ -1485,7 +1526,7 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
         <div class="cf-demo-btns"><button type="button" onclick="CFDemo.seed()">装载互动数据</button><button type="button" class="g" id="cfFailBtn" onclick="CFDemo.toggleFail()">模拟断网：关</button></div></div>
       <div class="cf-demo-row"><b>③ 教师身份 A3</b>
         <div class="cf-demo-btns"><button type="button" onclick="CFDemo.checkCode('wrong')">试错误口令</button><button type="button" class="g" onclick="CFDemo.checkCode('isad-teacher-2026')">试正确口令</button></div></div>
-      <p class="cf-demo-tip">身份演示：学生 2503408001 / 张三；教师 T0001 + 口令 isad-teacher-2026。云端数据由 localStorage 模拟，不访问生产云端。</p>
+      <p class="cf-demo-tip">身份演示：学生 2503408007 / 王小予；教师 T0001 + 口令 isad-teacher-2026。云端数据由 localStorage 模拟，不访问生产云端。</p>
       <div class="cf-demo-btns"><button type="button" class="g" onclick="CFDemo.resetAll()">清空演示数据并刷新</button></div>
     </div>
   </aside>
@@ -3595,7 +3636,9 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     toast('教师口令「'+code+'」校验结果：'+(ok?'通过 ✓':'拒绝 ✗'),ok?'ok':'warn');
   };
   window.CFDemo.resetAll=function(){
-    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13','isad_classroom_v14','isad_classroom_shared_v16','isad_classflow_dm_color_v1'].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});}catch(e){}
+    try{['cf_mock_db_v1','isad_classflow_live_identity_v1','isad_classflow_roster_v1','isad_classroom_v12','isad_classroom_v13','isad_classroom_v14','isad_classroom_shared_v16','isad_classroom_migrated_v17','isad_classflow_dm_color_v1'].forEach(function(k){localStorage.removeItem(k);sessionStorage.removeItem(k);});
+      [localStorage,sessionStorage].forEach(function(s){for(var i=s.length-1;i>=0;i--){var k=s.key(i);if(k&&k.indexOf('isad_classroom_local_v16')===0)s.removeItem(k);}});
+    }catch(e){}
     if(window.ISADClassroom&&window.ISADClassroom.resetDemo){window.ISADClassroom.resetDemo();}else{location.reload();}
   };
 })();
@@ -3694,12 +3737,13 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
 </script>
 <script>
 /* ===========================================================
-   ClassFlow v1.6 · 学生中心课堂增强层
+   ClassFlow v1.7 · 学生中心课堂增强层
    班级码 / 身份可信核验 / 常驻 AI 助学 / 教材壳内章节
-   举手 / 高能提问 / 随堂闯关 / 考勤 / 公告弹窗 / 作业与文件登记
+   举手 / 高能提问 / 双来源题库 / 随堂闯关 / 考勤 / 公告弹窗 / 作业与文件登记
    弹幕颜色与 emoji 入口 / 过程化数据入仓
-   v1.6 状态分层：身份存 sessionStorage（各端隔离），课堂公共数据存
-   localStorage + BroadcastChannel（双端实时同步），支持双端同屏联调台
+   v1.7 状态分层：课堂公共数据存 localStorage + BroadcastChannel（双端实时同步）；
+   身份与本地偏好按「座位桶」隔离（同源 iframe 实测共享 sessionStorage，
+   因此双端联调时以 URL 座位参数为准并按 seat 分桶，绝不跨端覆盖身份）
    依赖：window.ClassFlow、window.ISAD_KNOWLEDGE_INDEX、window.ISAD_CHAPTERS、window.ISAD_PAGES
    边界：全部为本地演示态；文件上传仅做浏览器本地登记与缓存，不连接生产云端或服务端鉴权
    =========================================================== */
@@ -3710,19 +3754,40 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   var SHARED_KEY = "isad_classroom_shared_v16";
   var LOCAL_KEY  = "isad_classroom_local_v16";
   var LEGACY_KEY = "isad_classroom_v14";
+  var MIGRATED_KEY = "isad_classroom_migrated_v17";
   var CHANNEL    = "isad-classflow-v16";
   var SHARED_FIELDS = ["version","classes","roster","attendance","hands","questions",
     "notices","assignments","submissions","readNotices","signin","danmaku",
-    "lesson","liveTask","taskAnswers","sessions","patchCount"];
-  var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","chapter"];
+    "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount"];
+  var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","quizSource","chapter"];
   var ROSTER_KEY = "isad_classflow_roster_v1";
   var COURSE = "信息系统分析与设计";
   var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
   var DEMO_CLASS_CODE = "ISAD-2026";
   var TEACHER_CODE = "isad-teacher-2026";
 
+  /* 座位参数：双端联调台用 URL 指定身份。Chrome 中同源 iframe 与父页面共享同一份
+     sessionStorage，所以身份必须按 seat 分桶，且同步共享数据时绝不覆盖本端身份。 */
+  function parseSeat(){
+    try {
+      var q = new URLSearchParams((window.location && window.location.search) || "");
+      var seat = q.get("cfSeat");
+      if(seat === "teacher") return { seat:"teacher", key:"teacher", sid:"T0001", cls:DEMO_CLASS_CODE };
+      if(seat === "student"){
+        var sid = q.get("cfSid") || "2503408007";
+        return { seat:"student", key:"student-" + sid, sid:sid,
+          cls:(q.get("cfClass") || DEMO_CLASS_CODE).toUpperCase() };
+      }
+    } catch(e){}
+    return null;
+  }
+  var SEAT_INFO = parseSeat();
+  var SEAT_KEY = SEAT_INFO ? SEAT_INFO.key : "";
+  function localKey(){ return SEAT_KEY ? LOCAL_KEY + "::" + SEAT_KEY : LOCAL_KEY; }
+
   /* 演示名单：学生身份必须经学号 + 实名 + 班级码三重核验；教师身份必须工号 + 口令 */
   var DEMO_STUDENTS = [
+    { sid:"2503408007", name:"王小予", major:"信息资源管理" },
     { sid:"2503408001", name:"张三", major:"信息资源管理" },
     { sid:"2503408002", name:"李四", major:"未填写" },
     { sid:"2503408005", name:"孙七", major:"数据科学" },
@@ -3790,7 +3855,8 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       classes: makeDefaultClasses(), roster:[], attendance:{}, hands:[], questions:[],
       notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
       danmaku:[], lesson:null, liveTask:null, taskAnswers:[], sessions:[],
-      quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0, chapter:0
+      questionBank:{ ai:[], teacher:[] },
+      quiz:{ idx:0, picked:null, correct:0, answered:0 }, quizSource:"ai", patchCount:0, chapter:0
     };
   }
   function makeDefaultClasses(){
@@ -3817,11 +3883,13 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     return d;
   }
   function readLocal(){
-    var raw = safeGet(sessionStorage, LOCAL_KEY), d = null;
+    var raw = safeGet(sessionStorage, localKey()), d = null;
     try { d = raw ? JSON.parse(raw) : null; } catch(e){ d = null; }
-    if(!d || typeof d !== "object"){
+    /* 仅普通单页做一次旧 v14 身份迁移；双端座位模式绝不读取全局旧身份 */
+    if(!d && !SEAT_INFO && !safeGet(localStorage, MIGRATED_KEY)){
       var old = safeGet(localStorage, LEGACY_KEY);
       if(old){ try { var o = JSON.parse(old); d = {}; SESSION_FIELDS.forEach(function(k){ d[k] = o[k]; }); } catch(e){} }
+      safeSet(localStorage, MIGRATED_KEY, "1");
     }
     var base = fresh();
     if(!d || typeof d !== "object") return base;
@@ -3846,21 +3914,27 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     SHARED_FIELDS.forEach(function(k){ shared[k] = state[k]; });
     SESSION_FIELDS.forEach(function(k){ local[k] = state[k]; });
     var ok1 = safeSet(localStorage, SHARED_KEY, JSON.stringify(shared));
-    var ok2 = safeSet(sessionStorage, LOCAL_KEY, JSON.stringify(local));
+    var ok2 = safeSet(sessionStorage, localKey(), JSON.stringify(local));
     broadcast();
     return ok1 && ok2;
   }
   function reloadShared(){
-    var s = readShared(), l = readLocal();
+    var s = readShared();
     SHARED_FIELDS.forEach(function(k){ state[k] = s[k]; });
-    SESSION_FIELDS.forEach(function(k){ if(state[k] === undefined || k === "identity") state[k] = l[k]; });
+    /* 关键修复：身份与本地偏好绝不随共享广播被别端覆盖 */
+    if(SEAT_INFO) applySeatIdentity(SEAT_INFO);
     if(window.ISADLive) window.ISADLive.onExternalSync();
     refreshAll();
+    /* 教师发布公告或动态签到密码时，本班学生端实时弹窗 */
+    if(role() === "student" && !maybeShowNoticeModal()) maybeShowSigninModal();
     return true;
   }
   function resetDemo(){
-    try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(LEGACY_KEY); sessionStorage.removeItem(LOCAL_KEY); } catch(e){}
-    state = fresh(); save(); refreshAll();
+    try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(LEGACY_KEY);
+      sessionStorage.removeItem(localKey()); sessionStorage.removeItem(LOCAL_KEY); } catch(e){}
+    state = fresh();
+    if(SEAT_INFO) applySeatIdentity(SEAT_INFO);
+    save(); refreshAll();
     if(window.ISADLive && window.ISADLive.onExternalSync) window.ISADLive.onExternalSync();
     return true;
   }
@@ -3933,9 +4007,9 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(sBtn) sBtn.className = "isd-role" + (state.draftRole === "student" ? " on" : "");
     if(tBtn) tBtn.className = "isd-role" + (state.draftRole === "teacher" ? " on" : "");
     var nameInput = el("isdName");
-    if(nameInput && !nameInput.value) nameInput.value = state.draftRole === "teacher" ? "演示教师" : "张三";
+    if(nameInput && !nameInput.value) nameInput.value = state.draftRole === "teacher" ? "演示教师" : "王小予";
     var sidInput = el("isdSid");
-    if(sidInput && !sidInput.value) sidInput.value = state.draftRole === "teacher" ? "T0001" : "2503408001";
+    if(sidInput && !sidInput.value) sidInput.value = state.draftRole === "teacher" ? "T0001" : "2503408007";
     var codeWrap = el("isdCodeWrap");
     if(codeWrap) hidden(codeWrap, state.draftRole !== "teacher");
     var classWrap = el("isdClassCodeWrap");
@@ -4123,7 +4197,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     ["isdAIPanel","isdMapPanel","isdQuizPanel","isdHandPanel","isdAskPanel","isdQWallPanel",
      "isdAttPanel","isdPatchPanel","isdClassPanel","isdNoticePanel","isdNoticeStuPanel",
      "isdAssignPanel","isdAssignStuPanel","isdSubPanel",
-     "isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel"].forEach(function(id){
+     "isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel","isdBankPanel"].forEach(function(id){
       hidden(el(id), true);
     });
   }
@@ -4353,12 +4427,141 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     }
   }
 
-  /* ---------- 随堂闯关 ---------- */
+  /* ---------- v1.7 双来源题库：AI 依教材编写 / 教师上传 ---------- */
+  function cleanSections(e){
+    var raw = e.sections || [], numbered = [], plain = [];
+    raw.forEach(function(s){
+      s = String(s || "").trim();
+      if(!s || s.length > 42) return;
+      if(/^\d+\.\d+/.test(s)) numbered.push(s);
+      else if(!/^第\s*\d+\s*章/.test(s) && !/^实验任务书/.test(s)) plain.push(s);
+    });
+    return numbered.length ? numbered : plain;
+  }
+  function ensureAIBank(force){
+    if(!state.questionBank) state.questionBank = { ai:[], teacher:[] };
+    if(!Array.isArray(state.questionBank.ai)) state.questionBank.ai = [];
+    if(!Array.isArray(state.questionBank.teacher)) state.questionBank.teacher = [];
+    if(state.questionBank.ai.length && !force) return state.questionBank.ai;
+    var idx = knowledge(), allSec = [], allTerms = [], out = [];
+    idx.forEach(function(e){
+      cleanSections(e).forEach(function(s){ if(allSec.indexOf(s) < 0) allSec.push(s); });
+      (e.terms || []).forEach(function(t){ if(t && t.word) allTerms.push({ word:t.word, def:t.def, no:e.no }); });
+    });
+    idx.forEach(function(e){
+      var n = Number(e.no) || 1, title = String(e.title || ("第 " + n + " 章")).trim();
+      var secs = cleanSections(e), terms = e.terms || [];
+      var opts = [], answer = 0, exp = "", stem = "";
+      if(terms.length){
+        var tk = terms[0];
+        var pool = allTerms.filter(function(t){ return t.no !== n && t.word !== tk.word && t.word.length <= 18; })
+          .map(function(t){ return t.word; });
+        var guard = 0;
+        while(pool.length < 3 && guard++ < 12){
+          var s = allSec[(n * 3 + guard) % allSec.length] || ("第 " + n + " 章其他概念");
+          if(opts.indexOf(s) < 0 && s !== tk.word && pool.indexOf(s) < 0) pool.push(s);
+        }
+        opts = [tk.word, pool[0] || "项目计划书", pool[1] || "测试报告", pool[2] || "用户手册"];
+        stem = "教材第 " + n + " 章《" + title.replace(/^第\s*\d+\s*章\s*/, "") + "》中，“" + tk.word + "”的主要含义是？";
+        exp = tk.def || ("参见教材第 " + n + " 章术语表");
+      } else if(secs.length){
+        var own = secs[0];
+        var others = allSec.filter(function(s){ return secs.indexOf(s) < 0 && s.length <= 24; });
+        opts = [own, others[(n * 2) % others.length] || "立项与预算审批",
+          others[(n * 2 + 5) % others.length] || "测试环境部署",
+          others[(n * 2 + 9) % others.length] || "项目复盘会议"];
+        stem = "下列哪一项属于教材第 " + n + " 章《" + title.replace(/^第\s*\d+\s*章\s*/, "") + "》的知识小节？";
+        exp = "“" + own + "”是第 " + n + " 章的小节；本章还包含：" + secs.slice(1, 4).join("、");
+      }
+      if(opts.length >= 2){
+        var shift = n % opts.length;
+        opts = opts.slice(shift).concat(opts.slice(0, shift));
+        out.push({ id:"ai-" + n + "-c", source:"ai", type:"choice", chapter:n, chapterTitle:title,
+          stem:stem, options:opts, answer:opts.indexOf(terms.length ? terms[0].word : secs[0]),
+          exp:exp, creator:"AI 依教材编写", time:now() });
+      }
+      var refs = secs.slice(0, 3);
+      if(!refs.length) refs = terms.slice(0, 3).map(function(t){ return t.word + "：" + (t.def || ""); });
+      out.push({ id:"ai-" + n + "-s", source:"ai", type:"short", chapter:n, chapterTitle:title,
+        stem:"结合教材第 " + n + " 章《" + title.replace(/^第\s*\d+\s*章\s*/, "") + "》，简述本章的核心要点（至少 2 项）。",
+        options:[], answer:refs.join("；") || "参见教材第 " + n + " 章正文",
+        exp:"参考教材第 " + n + " 章：" + (refs.join("；") || "见章节正文"),
+        creator:"AI 依教材编写", time:now() });
+    });
+    state.questionBank.ai = out;
+    return out;
+  }
+  function parseBankText(text){
+    var lines = String(text || "").split(/\r?\n/), items = [], errors = [];
+    for(var i=0;i<lines.length;i++){
+      var line = String(lines[i] || "").trim();
+      if(!line || /^(题型|type)[,|\t]/.test(line)) continue;
+      var cols = line.indexOf("|") > -1 ? line.split("|") : line.split(/[,，\t]/);
+      cols = cols.map(function(x){ return String(x || "").trim(); });
+      var rawType = (cols[0] || "").toLowerCase();
+      var type = /选择|单选|choice/.test(rawType) ? "choice" : (/简答|填空|short/.test(rawType) ? "short" : "");
+      var chRaw = String(cols[1] || "").replace(/[^\d]/g, "");
+      var chapter = parseInt(chRaw, 10);
+      var stem = cols[2] || "";
+      var options = (cols[3] || "").split(/[;；]/).map(function(x){ return x.trim(); }).filter(Boolean);
+      var ansRaw = cols[4] || "";
+      var exp = cols[5] || "";
+      if(!type){ errors.push("第 " + (i+1) + " 行：题型须为「选择题」或「简答题」"); continue; }
+      if(!(chapter >= 1 && chapter <= 9)){ errors.push("第 " + (i+1) + " 行：章节须为 1–9 的数字"); continue; }
+      if(!stem){ errors.push("第 " + (i+1) + " 行：题干不能为空"); continue; }
+      var answer = 0;
+      if(type === "choice"){
+        if(options.length < 2){ errors.push("第 " + (i+1) + " 行：选择题至少需要 2 个选项（用 ; 分隔）"); continue; }
+        answer = parseInt(ansRaw, 10) - 1;
+        if(!(answer >= 0 && answer < options.length)){ errors.push("第 " + (i+1) + " 行：正确答案序号须在 1–" + options.length + " 之间"); continue; }
+      }
+      items.push({ id:"t-" + uid("q"), source:"teacher", type:type, chapter:chapter,
+        chapterTitle:"第 " + chapter + " 章", stem:stem, options:type === "choice" ? options : [],
+        answer:type === "choice" ? answer : 0, refAnswer:type === "short" ? ansRaw : "",
+        exp:exp, creator:(state.identity && state.identity.name) || "教师上传", time:now() });
+    }
+    return { items:items, errors:errors };
+  }
+  function quizBank(){
+    ensureAIBank();
+    var src = state.quizSource || "ai";
+    var arr = (state.questionBank && state.questionBank[src]) || [];
+    if(!arr.length && src === "teacher") arr = state.questionBank.ai || [];
+    return arr.length ? arr : QUIZ;
+  }
+  function setQuizSource(src){
+    if(src !== "ai" && src !== "teacher") return false;
+    state.quizSource = src;
+    state.quiz = { idx:0, picked:null, correct:0, answered:0 };
+    ensureAIBank();
+    if(src === "teacher" && !(state.questionBank.teacher || []).length){
+      toast("教师题库为空，请先在「题库管理」上传，当前已回到 AI 教材题库", "warn");
+      state.quizSource = "ai";
+    }
+    save(); renderQuiz(); return true;
+  }
+
+  /* ---------- 随堂闯关（支持 AI / 教师双来源题库） ---------- */
   function renderQuiz(){
     var body = el("isdQuizBody");
     if(!body) return;
-    var q = QUIZ[state.quiz.idx % QUIZ.length];
+    var bank = quizBank(), n = bank.length, q = bank[state.quiz.idx % n];
     var picked = state.quiz.picked;
+    var src = state.quizSource === "teacher" ? "teacher" : "ai";
+    var srcBar = '<div class="isd-quiz-src"><span>题库来源</span>' +
+      '<button type="button" class="' + (src === "ai" ? 'on' : '') + '" onclick="ISADClassroom.setQuizSource(\'ai\')">AI 依教材编写</button>' +
+      '<button type="button" class="' + (src === "teacher" ? 'on' : '') + '" onclick="ISADClassroom.setQuizSource(\'teacher\')">教师上传题库</button></div>';
+    if(q.type === "short"){
+      var shown = picked !== null && picked !== undefined;
+      body.innerHTML = srcBar +
+        '<div class="isd-quiz-meta">' + (q.source === "ai" ? "AI 依教材编写" : "教师上传") + ' · 教材第 ' + q.chapter + ' 章 · 简答题</div>' +
+        '<div class="isd-quiz-q">第 ' + (state.quiz.idx % n + 1) + ' / ' + n + ' 题　' + esc(q.stem) + '</div>' +
+        (shown ? '<div class="isd-quiz-exp"><b>参考答案</b> · ' + esc(q.answer || q.exp || "参见教材对应章节") + '</div>' +
+          '<div class="isd-quiz-score"><span>简答题不计自动判分</span><span>累计 ' + state.quiz.correct + ' / ' + state.quiz.answered + '</span></div>' +
+          '<div style="margin-top:12px"><button type="button" class="isd-dock-btn" onclick="ISADClassroom.nextQuiz()">下一题 →</button></div>'
+          : '<div style="margin-top:12px"><button type="button" class="isd-dock-btn" onclick="ISADClassroom.answerQuiz(0)">查看参考答案</button></div>');
+      renderQuick(); return;
+    }
     var opts = q.options.map(function(o, i){
       var cls = "isd-quiz-opt";
       if(picked !== null && picked !== undefined){
@@ -4371,23 +4574,27 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var feedback = "";
     if(picked !== null && picked !== undefined){
       var ok = picked === q.answer;
-      feedback = '<div class="isd-quiz-exp"><b>' + (ok ? "答对了" : "再看一眼") + '</b> · ' + esc(q.exp) + '</div>' +
+      feedback = '<div class="isd-quiz-exp"><b>' + (ok ? "答对了" : "再看一眼") + '</b> · ' + esc(q.exp || "参见教材对应章节") + '</div>' +
         '<div class="isd-quiz-score"><span>本题 ' + (ok ? "+1" : "+0") + '</span>' +
         '<span>累计 ' + state.quiz.correct + ' / ' + state.quiz.answered + '</span></div>' +
         '<div style="margin-top:12px"><button type="button" class="isd-dock-btn" onclick="ISADClassroom.nextQuiz()">下一题 →</button></div>';
     }
-    body.innerHTML = '<div class="isd-quiz-q">第 ' + (state.quiz.idx % QUIZ.length + 1) + ' / ' + QUIZ.length + ' 题　' + esc(q.stem) + '</div>' + opts + feedback;
+    body.innerHTML = srcBar +
+      '<div class="isd-quiz-meta">' + (q.source === "ai" ? "AI 依教材编写" : "教师上传") + ' · 教材第 ' + q.chapter + ' 章 · 选择题</div>' +
+      '<div class="isd-quiz-q">第 ' + (state.quiz.idx % n + 1) + ' / ' + n + ' 题　' + esc(q.stem) + '</div>' + opts + feedback;
     renderQuick();
   }
   function answerQuiz(i){
+    var q = quizBank()[state.quiz.idx % quizBank().length];
     if(state.quiz.picked !== null && state.quiz.picked !== undefined) return false;
     state.quiz.picked = i;
     state.quiz.answered++;
-    if(i === QUIZ[state.quiz.idx % QUIZ.length].answer) state.quiz.correct++;
+    if(q.type === "choice" && i === q.answer) state.quiz.correct++;
     save(); renderQuiz(); return true;
   }
   function nextQuiz(){
-    state.quiz.idx = (state.quiz.idx + 1) % QUIZ.length;
+    var n = quizBank().length;
+    state.quiz.idx = (state.quiz.idx + 1) % n;
     state.quiz.picked = null; save(); renderQuiz();
   }
 
@@ -4910,7 +5117,14 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(inp && inp.focus) inp.focus();
     return true;
   }
-  function closeSigninModal(){ hidden(el("isdSignModal"), true); return true; }
+  function signinPromptKey(code){ return "isd_signin_prompted::" + (SEAT_KEY || "solo") + "::" + (code || ""); }
+  function markSigninPrompted(code){ try { sessionStorage.setItem(signinPromptKey(code), "1"); } catch(e){} }
+  function closeSigninModal(){
+    hidden(el("isdSignModal"), true);
+    var c = myClass(), t = c && signTask(c.code);
+    if(t) markSigninPrompted(t.code);
+    return true;
+  }
   function submitSignin(){
     if(role() !== "student"){ closeSigninModal(); return false; }
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
@@ -4933,7 +5147,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
     if(!t || !t.active || !id) return false;
     if(attStatus(id.sid) === "请假" || signRec(c.code, id.sid)) return false;
-    return openSigninModal();
+    try { if(sessionStorage.getItem(signinPromptKey(t.code)) === "1") return false; } catch(e){}
+    var ok = openSigninModal();
+    if(ok) markSigninPrompted(t.code);
+    return ok;
   }
 
   /* ---------- 过程化数据入仓补丁 ---------- */
@@ -4958,7 +5175,18 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       考勤变更: state.attendance || {},
       课堂弹幕: cls(state.danmaku),
       当前课堂: state.lesson || null,
+      题库: (function(){
+        var b = state.questionBank || { ai:[], teacher:[] };
+        return { AI依教材编写:(b.ai || []).length, 教师上传:(b.teacher || []).length,
+          教师上传题目:(b.teacher || []).map(function(q){
+            return { 题型:q.type === "choice" ? "选择题" : "简答题", 教材章节:q.chapter,
+              题干:q.stem, 选项:q.options || [], 正确答案:q.type === "choice" ? (q.answer + 1) : (q.refAnswer || ""),
+              解析:q.exp || "", 上传教师:q.creator, 上传时间:q.time };
+          }) };
+      })(),
       随堂题目: state.liveTask ? { 题干:state.liveTask.stem, 类型:state.liveTask.type,
+        教材章节:state.liveTask.chapter || "自定义", 题源:state.liveTask.source === "teacher" ? "教师上传" : (state.liveTask.source === "ai" ? "AI依教材编写" : "教师手填"),
+        限时秒数:state.liveTask.limitSec || 0, 截止时间:state.liveTask.deadline || "",
         发布教师:state.liveTask.teacher, 发布时间:state.liveTask.time, 状态:state.liveTask.status } : null,
       随堂作答: cls(state.taskAnswers).map(function(a){
         return { 题目:a.taskId, 学号:a.sid, 姓名:a.name, 选择:a.choice, 简答文本:a.text,
@@ -5210,53 +5438,53 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     '<div class="cf-toast" id="isdToast"></div>';
 
   /* ---------- 双端联调专用入座：?cfSeat=teacher / ?cfSeat=student&cfSid=... ----------
-     仅用于本地演示与同屏联调；真实部署必须移除 URL 自动授予身份的入口 */
-  function autoSeat(){
-    try {
-      var search = (window.location && window.location.search) || "";
-      var q = null;
-      if(typeof URLSearchParams === "function") q = new URLSearchParams(search);
-      if(!q) return false;
-      var seat = q.get("cfSeat");
-      if(!seat) return false;
-      if(seat === "teacher"){
-        if(state.identity && state.identity.role === "teacher") return true;
-        if(!checkTeacherCode("isad-teacher-2026")) return false;
-        var c = state.classes[DEMO_CLASS_CODE];
-        if(!c){
-          c = { code:DEMO_CLASS_CODE, teacherSid:"T0001", teacherName:"演示教师",
-            course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
-          state.classes[DEMO_CLASS_CODE] = c;
-        }
-        state.identity = { role:"teacher", name:"演示教师", sid:"T0001", course:c.course,
-          className:c.className, teacherName:"演示教师", classCode:c.code, time:now(), locked:true };
-        state.draftRole = "teacher";
-        save(); return true;
+     仅用于本地演示与同屏联调；真实部署必须移除 URL 自动授予身份的入口。
+     身份以本端 URL 座位参数为唯一权威，不读取共享身份，也不被同步广播覆盖。 */
+  function applySeatIdentity(info){
+    if(!info) return false;
+    if(info.seat === "teacher"){
+      if(!checkTeacherCode(TEACHER_CODE)) return false;
+      var c = state.classes[DEMO_CLASS_CODE];
+      if(!c){
+        c = { code:DEMO_CLASS_CODE, teacherSid:"T0001", teacherName:"演示教师",
+          course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
+        state.classes[DEMO_CLASS_CODE] = c;
       }
-      if(seat === "student"){
-        var sid = q.get("cfSid") || "2503408001", hit = null;
-        DEMO_STUDENTS.forEach(function(s){ if(s.sid === sid) hit = s; });
-        if(!hit) return false;
-        var cc = (q.get("cfClass") || DEMO_CLASS_CODE).toUpperCase();
-        var clsObj = state.classes[cc];
-        if(!clsObj){
-          clsObj = { code:cc, teacherSid:"T0001", teacherName:"演示教师",
-            course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
-          state.classes[cc] = clsObj;
-        }
-        if(!clsObj.members) clsObj.members = [];
-        if(!clsObj.members.some(function(m){ return m.sid === sid; })){
-          clsObj.members.push({ sid:hit.sid, name:hit.name, major:hit.major, joinedAt:now(), status:"正常" });
-        }
-        state.classCode = cc;
-        state.draftRole = "student";
-        state.identity = { role:"student", name:hit.name, sid:hit.sid, major:hit.major,
-          course:clsObj.course, className:clsObj.className, teacherName:clsObj.teacherName,
-          classCode:cc, time:now(), locked:true };
-        save(); return true;
+      state.identity = { role:"teacher", name:"演示教师", sid:"T0001", course:c.course,
+        className:c.className, teacherName:"演示教师", classCode:c.code, time:now(), locked:true };
+      state.draftRole = "teacher";
+      state.classCode = c.code;
+      return true;
+    }
+    if(info.seat === "student"){
+      var sid = info.sid, hit = null;
+      DEMO_STUDENTS.forEach(function(s){ if(s.sid === sid) hit = s; });
+      if(!hit) return false;
+      var cc = info.cls || DEMO_CLASS_CODE;
+      var clsObj = state.classes[cc];
+      if(!clsObj){
+        clsObj = { code:cc, teacherSid:"T0001", teacherName:"演示教师",
+          course:COURSE, className:CLASS_NAME, createdAt:now(), members:[] };
+        state.classes[cc] = clsObj;
       }
-    } catch(e){}
+      if(!clsObj.members) clsObj.members = [];
+      if(!clsObj.members.some(function(m){ return m.sid === sid; })){
+        clsObj.members.push({ sid:hit.sid, name:hit.name, major:hit.major, joinedAt:now(), status:"正常" });
+      }
+      state.classCode = cc;
+      state.draftRole = "student";
+      state.identity = { role:"student", name:hit.name, sid:hit.sid, major:hit.major,
+        course:clsObj.course, className:clsObj.className, teacherName:clsObj.teacherName,
+        classCode:cc, time:now(), locked:true };
+      return true;
+    }
     return false;
+  }
+  function autoSeat(){
+    if(!SEAT_INFO) return false;
+    var ok = applySeatIdentity(SEAT_INFO);
+    if(ok) save();
+    return ok;
   }
   function listenSync(){
     try {
@@ -5284,7 +5512,9 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     pickRole:pickRole, submitIdentity:submitIdentity, switchRole:switchRole, showAuth:showAuth,
     setFont:setFont, toggleDock:toggleDock, openPanel:openPanel, closePanels:closePanels,
     askAI:askAI, searchKnowledge:searchKnowledge, renderAI:renderAI, renderMap:renderMap,
-    answerQuiz:answerQuiz, nextQuiz:nextQuiz, raiseHand:raiseHand, cancelHand:cancelHand,
+    answerQuiz:answerQuiz, nextQuiz:nextQuiz, setQuizSource:setQuizSource,
+    ensureAIBank:ensureAIBank, parseBankText:parseBankText, quizBank:quizBank,
+    raiseHand:raiseHand, cancelHand:cancelHand,
     markHand:markHand, submitQuestion:submitQuestion, pinQuestion:pinQuestion, doneQuestion:doneQuestion,
     setAttendance:setAttendance, importRoster:importRoster,
     importClassRoster:importClassRoster, loadDemoRoster:loadDemoRoster, parseRosterText:parseRosterText,
@@ -5570,15 +5800,82 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       }).join("") + '</div>' : '<div class="isd-empty">本班暂无署名弹幕</div>');
   }
 
-  /* ---------- 3. 教师现场发题：选择题弹窗 / 简答题粘贴或上传文档 ---------- */
+  /* ---------- 3. 教师现场发题：题库点选 / 手动出题 + 作答倒计时 ---------- */
   function activeTask(){
     var s = st(), t = s && s.liveTask;
     return t && t.status === "open" && (!s.identity || !t.classCode || t.classCode === s.identity.classCode) ? t : null;
   }
-  function publishTask(){
+  function currentTask(){
+    var s = st(), t = s && s.liveTask;
+    return t && (!s.identity || !t.classCode || t.classCode === s.identity.classCode) ? t : null;
+  }
+  var bankFilter = { src:"ai", chapter:"all", type:"all" };
+  var countdownTimer = null;
+  function remainSec(t){
+    if(!t || !t.deadline) return -1;
+    return Math.max(0, Math.ceil((Number(t.deadline) - Date.now()) / 1000));
+  }
+  function fmtSec(n){
+    n = Math.max(0, Number(n) || 0);
+    var m = Math.floor(n / 60), s = n % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function getLimitSec(){
+    var raw = val("isdTaskLimitNum") || "60", num = Number(raw);
+    var unit = val("isdTaskLimitUnit") || "sec";
+    if(!isFinite(num) || num <= 0){ toast("请填写大于 0 的作答时限数字", "warn"); return null; }
+    var sec = Math.round(num * (unit === "min" ? 60 : 1));
+    if(sec > 7200){ toast("单次作答时限上限为 120 分钟", "warn"); return null; }
+    return sec;
+  }
+  function stopCountdown(){
+    if(countdownTimer){ try { clearInterval(countdownTimer); } catch(e){} countdownTimer = null; }
+  }
+  function tickCountdown(){
+    var t = activeTask();
+    if(!t){ stopCountdown(); renderLiveTask(); return; }
+    var left = remainSec(t);
+    ["isdTaskCountdown","isdLiveCountdown"].forEach(function(id){
+      var n = el(id); if(n) n.textContent = fmtSec(left);
+    });
+    if(left <= 0){
+      stopCountdown();
+      t.status = "expired";
+      sv(); closeTaskModal(); renderLiveTask();
+      toast("作答时间到，本题已自动截止", "warn");
+    }
+  }
+  function ensureCountdown(){
+    var t = activeTask();
+    if(!t || !t.deadline) return;
+    tickCountdown();
+    if(!countdownTimer && typeof setInterval === "function") countdownTimer = setInterval(tickCountdown, 1000);
+  }
+  function createTask(q, limitSec){
     if(!needRole("teacher", "发布随堂题目")) return false;
     var s = st(), c = myClass();
     if(!c){ toast("未找到当前班级", "warn"); return false; }
+    if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
+    var started = Date.now();
+    s.liveTask = {
+      id:uid("t"), classCode:c.code, type:q.type, stem:q.stem, options:q.options || [],
+      answer:q.answer || 0, chapter:q.chapter || 0, source:q.source || "manual",
+      limitSec:limitSec || 60, startedAt:now(), deadline:started + (limitSec || 60) * 1000,
+      teacher:s.identity.name, time:now(), status:"open",
+      lessonId:(s.lesson && s.lesson.status === "on") ? s.lesson.id : ""
+    };
+    s.taskAnswers = s.taskAnswers || [];
+    sv(); renderLiveTask(); renderActivity(); ensureCountdown();
+    toast("已发布" + (q.chapter ? "第 " + q.chapter + " 章" : "") + "题目，限时 " +
+      (limitSec >= 60 && limitSec % 60 === 0 ? (limitSec / 60) + " 分钟" : limitSec + " 秒") +
+      "，本班学生端将弹窗作答");
+    maybeShowTaskModal();
+    return true;
+  }
+  function publishTask(){
+    if(!needRole("teacher", "发布随堂题目")) return false;
+    var limitSec = getLimitSec();
+    if(limitSec === null) return false;
     var type = val("isdLiveType") || "choice";
     var stem = val("isdLiveStem");
     if(!stem){ toast("请填写题目内容", "warn"); return false; }
@@ -5588,18 +5885,53 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       if(options.length < 2){ toast("选择题至少需要 2 个选项", "warn"); return false; }
     }
     var ansIdx = Math.max(0, Math.min(options.length - 1, (parseInt(val("isdLiveAnswer"), 10) || 1) - 1));
-    if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
-    s.liveTask = {
-      id:uid("t"), classCode:c.code, type:type, stem:stem, options:options, answer:ansIdx,
-      teacher:s.identity.name, time:now(), status:"open",
-      lessonId:(s.lesson && s.lesson.status === "on") ? s.lesson.id : ""
-    };
-    s.taskAnswers = s.taskAnswers || [];
-    setVal("isdLiveStem", "");
-    sv(); renderLiveTask(); renderActivity();
-    toast(type === "choice" ? "选择题已发布，本班学生端将弹窗作答" : "简答题已发布，学生可粘贴或上传文档作答");
-    maybeShowTaskModal();
+    var ok = createTask({ type:type, stem:stem, options:options, answer:ansIdx, chapter:0, source:"manual" }, limitSec);
+    if(ok) setVal("isdLiveStem", "");
+    return ok;
+  }
+  function publishBankTask(qid){
+    if(!needRole("teacher", "从题库发题")) return false;
+    var limitSec = getLimitSec();
+    if(limitSec === null) return false;
+    var s = st(), bank = s.questionBank || { ai:[], teacher:[] }, q = null;
+    (bank.ai || []).concat(bank.teacher || []).forEach(function(x){ if(String(x.id) === String(qid)) q = x; });
+    if(!q){ toast("未找到该题目", "warn"); return false; }
+    return createTask(q, limitSec);
+  }
+  var limitDraft = { num:"60", unit:"sec" };
+  function saveLimitDraft(){
+    limitDraft.num = val("isdTaskLimitNum") || "60";
+    limitDraft.unit = val("isdTaskLimitUnit") || "sec";
     return true;
+  }
+  function setBankFilter(field, v){
+    bankFilter[field] = v;
+    saveLimitDraft();
+    renderBankPickList(); return true;
+  }
+  function bankQuestions(){
+    var s = st(), bank = s.questionBank || { ai:[], teacher:[] };
+    var list = (bank[bankFilter.src] || []).slice();
+    if(bankFilter.chapter !== "all") list = list.filter(function(q){ return String(q.chapter) === String(bankFilter.chapter); });
+    if(bankFilter.type !== "all") list = list.filter(function(q){ return q.type === bankFilter.type; });
+    return list;
+  }
+  function renderBankPickList(){
+    var box = el("isdBankPickList");
+    if(!box) return;
+    var list = bankQuestions();
+    box.innerHTML = list.length ? list.map(function(q){
+      var tag = (q.type === "choice" ? "选择题" : "简答题") + " · 第 " + q.chapter + " 章";
+      var srcTag = q.source === "ai" ? "AI 依教材" : "教师上传";
+      return '<div class="isd-bank-row"><div><span class="tag">' + tag + '</span>' +
+        '<span class="tag muted">' + srcTag + '</span> <b>' + esc(q.stem) + '</b>' +
+        (q.type === "choice" ? '<small>选项：' + esc(q.options.join(" / ")) + ' · 答案 ' + String.fromCharCode(65 + q.answer) + '</small>'
+          : '<small>参考要点：' + esc(q.refAnswer || q.answer || "见教材对应章节") + '</small>') +
+        '</div><button type="button" onclick="ISADLive.publishBankTask(\'' + esc(q.id) + '\')">发送此题</button></div>';
+    }).join("") : '<div class="isd-empty">该筛选下暂无题目；可切换题库来源或到「题库管理」上传教师题库。</div>';
+  }
+  function taskExpired(t){
+    return !!(t && t.deadline && Date.now() > Number(t.deadline) + 300);
   }
   function closeTask(){
     if(!needRole("teacher", "结束随堂作答")) return false;
@@ -5619,7 +5951,12 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var head = el("isdTaskModalStem");
     if(head) head.textContent = t.stem;
     var meta = el("isdTaskModalMeta");
-    if(meta) meta.textContent = (t.type === "choice" ? "选择题 · 单选" : "简答题 · 粘贴文本或上传文档") + " · 教师 " + t.teacher;
+    if(meta) meta.textContent = (t.type === "choice" ? "选择题 · 单选" : "简答题 · 粘贴文本或上传文档") +
+      (t.chapter ? " · 教材第 " + t.chapter + " 章" : "") +
+      (t.source === "ai" ? " · AI 依教材编写" : (t.source === "teacher" ? " · 教师上传题库" : "")) +
+      " · 教师 " + t.teacher;
+    var cd = el("isdTaskCountdown");
+    if(cd) cd.textContent = fmtSec(remainSec(t));
     var body = el("isdTaskChoices"), short = el("isdTaskShort");
     if(body){
       body.innerHTML = t.options.map(function(o, i){
@@ -5630,12 +5967,17 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     }
     if(short) short.hidden = t.type !== "short";
     hidden(el("isdTaskModal"), false);
+    ensureCountdown();
     return true;
   }
   function closeTaskModal(){ hidden(el("isdTaskModal"), true); return true; }
   function recordAnswer(payload){
     var s = st(), t = activeTask(), id = s.identity;
     if(!t || !id || id.role !== "student") return false;
+    if(taskExpired(t)){
+      t.status = "expired"; sv(); closeTaskModal(); renderLiveTask();
+      toast("作答时间已结束，无法继续提交", "warn"); return false;
+    }
     var dup = (s.taskAnswers || []).filter(function(a){ return a.taskId === t.id && a.sid === id.sid; })[0];
     if(dup){ toast("你已提交过本题作答", "warn"); return false; }
     s.taskAnswers.unshift(Object.assign({
@@ -5704,29 +6046,66 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       box.innerHTML = '<div class="isd-empty">仅教师身份可发布与查看随堂题目。</div>';
       return;
     }
-    var s = st(), t = activeTask(), c = myClass();
+    var s = st(), t = currentTask(), c = myClass();
+    if(C() && C().ensureAIBank) C().ensureAIBank();
     var answers = (s.taskAnswers || []).filter(inClass).filter(function(a){ return !t || a.taskId === t.id; });
+    var should = (c && c.members || []).length;
     var taskCard = t
-      ? '<div class="isd-task-now"><span class="tag hot">进行中</span><b>' + esc(t.stem) + '</b>' +
-        '<small>' + (t.type === "choice" ? "选择题" : "简答题") + ' · ' + esc(t.options.length ? t.options.join(" / ") : "粘贴文本或上传文档") +
-        '</small><div class="acts"><button type="button" onclick="ISADLive.closeTask()">结束作答</button>' +
-        '<button type="button" onclick="ISADLive.openTaskModal()">预览学生弹窗</button></div></div>'
-      : '<div class="isd-empty">当前没有进行中的随堂题目。</div>';
-    box.innerHTML =
+      ? '<div class="isd-task-now"><span class="tag ' + (t.status === "open" ? "hot" : "muted") + '">' +
+        (t.status === "open" ? "进行中" : (t.status === "expired" ? "已自动截止" : "已结束")) +
+        '</span><b>' + esc(t.stem) + '</b>' +
+        '<small>' + (t.type === "choice" ? "选择题" : "简答题") +
+        (t.chapter ? ' · 教材第 ' + t.chapter + ' 章' : ' · 教师手填') +
+        ' · ' + (t.source === "ai" ? "AI 依教材编写" : (t.source === "teacher" ? "教师上传题库" : "自定义题目")) +
+        ' · 限时 ' + (t.limitSec >= 60 && t.limitSec % 60 === 0 ? (t.limitSec / 60) + " 分钟" : t.limitSec + " 秒") +
+        '</small><div class="isd-count-line">剩余时间 <b id="isdLiveCountdown">' + fmtSec(remainSec(t)) + '</b>' +
+        ' · 已作答 <b>' + answers.length + '</b> / 应作 <b>' + should + '</b>' +
+        (t.status === "expired" ? ' · 已自动截止' : '') + '</div>' +
+        '<div class="acts">' + (t.status === "open"
+          ? '<button type="button" onclick="ISADLive.closeTask()">提前结束作答</button>' +
+            '<button type="button" class="ghost" onclick="ISADLive.openTaskModal()">预览学生弹窗</button>'
+          : '') + '</div></div>'
+      : '<div class="isd-empty">当前没有进行中的随堂题目。可从下方题库点选一道，或手动出题。</div>';
+    var limitBar = '<div class="isd-limit-bar"><b>作答时限（教师填写数字）</b>' +
+      '<input type="number" id="isdTaskLimitNum" min="1" max="7200" value="' + esc(limitDraft.num) +
+      '" onchange="ISADLive.saveLimitDraft()">' +
+      '<select id="isdTaskLimitUnit" onchange="ISADLive.saveLimitDraft()">' +
+        '<option value="sec"' + (limitDraft.unit !== "min" ? ' selected' : '') + '>秒</option>' +
+        '<option value="min"' + (limitDraft.unit === "min" ? ' selected' : '') + '>分钟</option>' +
+      '</select><small>到时自动截止，超时学生端无法提交；上限 120 分钟。</small></div>';
+    var chapterOpts = ['<option value="all">全部章节</option>'].concat(
+      [1,2,3,4,5,6,7,8,9].map(function(n){
+        return '<option value="' + n + '"' + (String(bankFilter.chapter) === String(n) ? ' selected' : '') + '>第 ' + n + ' 章</option>';
+      })).join("");
+    var bankBlock = '<h4 class="isd-sub-title">① 从题库选题（AI 依教材 / 教师上传）</h4>' +
+      '<div class="isd-bank-filter"><select id="isdBankSrc" onchange="ISADLive.setBankFilter(\'src\',this.value)">' +
+        '<option value="ai"' + (bankFilter.src === "ai" ? ' selected' : '') + '>AI 依教材编写题库</option>' +
+        '<option value="teacher"' + (bankFilter.src === "teacher" ? ' selected' : '') + '>教师上传题库</option></select>' +
+      '<select id="isdBankChapter" onchange="ISADLive.setBankFilter(\'chapter\',this.value)">' + chapterOpts + '</select>' +
+      '<select id="isdBankType" onchange="ISADLive.setBankFilter(\'type\',this.value)">' +
+        '<option value="all">全部题型</option>' +
+        '<option value="choice"' + (bankFilter.type === "choice" ? ' selected' : '') + '>选择题</option>' +
+        '<option value="short"' + (bankFilter.type === "short" ? ' selected' : '') + '>简答题</option></select>' +
+      '<button type="button" class="ghost" onclick="ISADClassroom.openPanel(\'isdBankPanel\')">题库管理 / 上传</button></div>' +
+      '<div class="isd-bank-pick" id="isdBankPickList"></div>';
+    var manualBlock = '<h4 class="isd-sub-title">② 临时手动出题</h4>' +
       '<div class="isd-edit-grid"><select id="isdLiveType" onchange="ISADLive.onTypeChange()">' +
         '<option value="choice"' + (val("isdLiveType") !== "short" ? ' selected' : '') + '>选择题（学生弹窗点选）</option>' +
         '<option value="short"' + (val("isdLiveType") === "short" ? ' selected' : '') + '>简答题（粘贴文本 / 上传文档）</option></select>' +
       '<input type="text" id="isdLiveStem" placeholder="题干，例如：需求规格说明书的核心作用是什么？">' +
       '<div class="isd-opt-grid" id="isdLiveOpts">' +
-        ["A","B","C","D"].map(function(k, i){
+        ["A","B","C","D"].map(function(k){
           return '<input type="text" id="isdOpt_' + k + '" placeholder="选项 ' + k + '（简答题可留空）">';
         }).join("") + '</div>' +
       '<label class="isd-ans-line" id="isdLiveAnswerWrap">正确答案（选择题）<select id="isdLiveAnswer">' +
         ["A","B","C","D"].map(function(k, i){ return '<option value="' + (i+1) + '">' + k + '</option>'; }).join("") +
         '</select></label>' +
-      '<button type="button" onclick="ISADLive.publishTask()">发布题目给本班学生</button>' +
-      '<small class="isd-map-key">发布后本班学生端直接弹窗；简答题支持粘贴输入与上传文档（' + esc(c ? c.code : "") + ' 班）。</small></div>' +
-      '<h4 class="isd-sub-title">当前题目</h4>' + taskCard +
+      '<button type="button" onclick="ISADLive.publishTask()">按上方时限发布手填题目</button>' +
+      '<small class="isd-map-key">发布后本班学生端直接弹窗；简答题支持粘贴输入与上传文档（' + esc(c ? c.code : "") + ' 班）。</small></div>';
+    box.innerHTML =
+      '<p class="isd-map-key">题库双来源：<b>AI 依据教材九章标题、小节与术语编写</b>，或<b>教师上传并标明题型与教材章节</b>。点选题目后设置秒/分钟时限再发送。</p>' +
+      limitBar + bankBlock + manualBlock +
+      '<h4 class="isd-sub-title">当前题目与倒计时</h4>' + taskCard +
       '<h4 class="isd-sub-title">作答记录（' + answers.length + '）</h4>' +
       (answers.length ? '<div class="isd-list">' + answers.map(function(a){
         var fl = (a.files || []).map(function(f, i){
@@ -5743,7 +6122,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
           '<input type="text" id="isdTaskComment_' + a.id + '" placeholder="评语" value="' + esc(a.comment) + '" style="flex:1;min-width:120px">' +
           '<button type="button" onclick="ISADLive.gradeTaskAnswer(\'' + a.id + '\')">保存批阅</button></div></div>';
       }).join("") + '</div>' : '<div class="isd-empty">本班暂无作答</div>');
-    onTypeChange();
+    renderBankPickList(); onTypeChange(); ensureCountdown();
   }
   function downloadAnswerFile(ansId, idx){
     if(role() !== "teacher") return false;
@@ -5897,11 +6276,168 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       }).join("") : '<div class="isd-empty">暂无已归档课程；上课后点「结束下课并归档」即可生成。</div>');
   }
 
+  /* ---------- 5. 题库管理：AI 依教材编写 / 教师上传 ---------- */
+  var BANK_TEMPLATE =
+    "题型|教材章节|题干|选项(用 ; 分隔)|正确答案序号或参考答案|解析\n" +
+    "选择题|3|需求规格说明书的核心产出是什么？|需求规格说明书;项目计划书;测试报告;用户手册|1|把模糊期望转成可验证规格\n" +
+    "简答题|4|简述总体设计阶段的主要任务。||架构设计、模块划分、接口设计|参见教材第 4 章\n";
+
+  function normalizeBankJson(arr){
+    var out = [], errors = [];
+    (Array.isArray(arr) ? arr : []).forEach(function(x, i){
+      var type = String(x.type || x.题型 || "").toLowerCase();
+      type = /选择|单选|choice/.test(type) ? "choice" : (/简答|short/.test(type) ? "short" : "");
+      var chapter = parseInt(x.chapter || x.教材章节 || x.章节, 10);
+      var stem = String(x.stem || x.题干 || "").trim();
+      var options = Array.isArray(x.options || x.选项) ? (x.options || x.选项).map(String) :
+        String(x.options || x.选项 || "").split(/[;；|]/).map(function(s){ return s.trim(); }).filter(Boolean);
+      var ans = x.answer !== undefined ? x.answer : (x.正确答案 !== undefined ? x.正确答案 : x.答案);
+      if(!type){ errors.push("第 " + (i+1) + " 项：题型须为选择题或简答题"); return; }
+      if(!(chapter >= 1 && chapter <= 9)){ errors.push("第 " + (i+1) + " 项：章节须为 1–9"); return; }
+      if(!stem){ errors.push("第 " + (i+1) + " 项：题干不能为空"); return; }
+      var idx = -1;
+      if(type === "choice"){
+        idx = /^[A-Da-d]$/.test(String(ans || "")) ? String(ans).toUpperCase().charCodeAt(0) - 65 : (parseInt(ans, 10) - 1);
+        if(options.length < 2 || !(idx >= 0 && idx < options.length)){
+          errors.push("第 " + (i+1) + " 项：选择题选项至少 2 个且答案序号合法"); return;
+        }
+      }
+      out.push({ id:"t-" + uid("q"), source:"teacher", type:type, chapter:chapter,
+        chapterTitle:"第 " + chapter + " 章", stem:stem,
+        options:type === "choice" ? options : [], answer:type === "choice" ? idx : 0,
+        refAnswer:type === "short" ? String(ans || x.参考答案 || "") : "",
+        exp:String(x.exp || x.解析 || ""), creator:(st().identity && st().identity.name) || "教师上传", time:now() });
+    });
+    return { items:out, errors:errors };
+  }
+  function showBankErrors(errors){
+    var box = el("isdBankErrors");
+    if(!box) return;
+    box.innerHTML = errors && errors.length
+      ? '<div class="isd-sign-error">未导入的行：' + errors.slice(0, 8).map(esc).join("；") +
+        (errors.length > 8 ? "（共 " + errors.length + " 条）" : "") + '</div>'
+      : "";
+    box.hidden = !(errors && errors.length);
+  }
+  function importBankFromText(text){
+    if(!needRole("teacher", "导入题库")) return false;
+    var s = st(), trimmed = String(text || "").trim();
+    if(!trimmed){ toast("请先粘贴题库文本或选择 CSV/TXT/JSON 文件", "warn"); return false; }
+    var res;
+    if(trimmed.charAt(0) === "[" || trimmed.charAt(0) === "{"){
+      try {
+        var parsed = JSON.parse(trimmed);
+        res = normalizeBankJson(Array.isArray(parsed) ? parsed : (parsed.题目 || parsed.items || []));
+      } catch(e){ toast("JSON 解析失败，请检查格式", "warn"); return false; }
+    } else {
+      res = C().parseBankText(trimmed);
+    }
+    if(!res.items.length){ renderBank(); showBankErrors(res.errors); toast("未识别到有效题目，请按模板标注题型与章节", "warn"); return false; }
+    if(!s.questionBank) s.questionBank = { ai:[], teacher:[] };
+    if(!Array.isArray(s.questionBank.teacher)) s.questionBank.teacher = [];
+    res.items.forEach(function(q){ s.questionBank.teacher.push(q); });
+    setVal("isdBankText", "");
+    sv(); renderBank(); renderLiveTask(); showBankErrors(res.errors);
+    toast("已导入 " + res.items.length + " 道教师题目" + (res.errors.length ? "，跳过 " + res.errors.length + " 行错误" : ""));
+    return true;
+  }
+  function importBank(){
+    if(!needRole("teacher", "导入题库")) return false;
+    var text = val("isdBankText"), f = el("isdBankFile");
+    if(!text && f && f.files && f.files[0]){
+      try {
+        var reader = new FileReader();
+        reader.onload = function(){ importBankFromText(String(reader.result || "")); };
+        reader.readAsText(f.files[0], "utf-8");
+        toast("正在读取题库文件…");
+        return true;
+      } catch(e){ toast("文件读取失败，请改用粘贴文本", "warn"); return false; }
+    }
+    return importBankFromText(text);
+  }
+  function downloadBankTemplate(){
+    if(!needRole("teacher", "下载题库模板")) return false;
+    try {
+      var blob = new Blob([BANK_TEMPLATE], {type:"text/plain;charset=utf-8"});
+      var url = URL.createObjectURL(blob);
+      var a = document.createElement("a");
+      a.href = url; a.download = "ClassFlow-教师题库模板.txt";
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      URL.revokeObjectURL(url);
+      toast("题库模板已下载，填好后粘贴或上传即可");
+      return true;
+    } catch(e){ toast("当前环境不支持下载，请直接复制上方模板", "warn"); return false; }
+  }
+  function regenerateAIBank(){
+    if(!needRole("teacher", "生成 AI 题库")) return false;
+    var list = C().ensureAIBank(true);
+    sv(); renderBank(); renderLiveTask();
+    toast("AI 已依据教材九章标题、小节与术语重新编写 " + list.length + " 道题");
+    return true;
+  }
+  function deleteBankItem(qid){
+    if(!needRole("teacher", "删除教师题目")) return false;
+    var s = st(), b = s.questionBank || { ai:[], teacher:[] };
+    b.teacher = (b.teacher || []).filter(function(q){ return String(q.id) !== String(qid); });
+    sv(); renderBank(); renderLiveTask(); toast("已从教师题库删除该题"); return true;
+  }
+  function clearTeacherBank(){
+    if(!needRole("teacher", "清空教师题库")) return false;
+    var s = st();
+    if(!s.questionBank) s.questionBank = { ai:[], teacher:[] };
+    s.questionBank.teacher = []; sv(); renderBank(); renderLiveTask();
+    toast("教师题库已清空（AI 教材题库保留）"); return true;
+  }
+  function renderBank(){
+    var box = el("isdBankBody");
+    if(!box) return;
+    if(role() !== "teacher"){
+      box.innerHTML = '<div class="isd-empty">题库管理仅教师身份可见；学生可在「趣味闯关」切换 AI 教材题库作答。</div>';
+      return;
+    }
+    var s = st(), b = s.questionBank || { ai:[], teacher:[] };
+    if(C() && C().ensureAIBank) C().ensureAIBank();
+    var ai = b.ai || [], tc = b.teacher || [];
+    var aiPreview = ai.slice(0, 6).map(function(q){
+      return '<div class="isd-bank-row"><div><span class="tag">' + (q.type === "choice" ? "选择题" : "简答题") +
+        ' · 第 ' + q.chapter + ' 章</span> <b>' + esc(q.stem) + '</b>' +
+        '<small>' + (q.type === "choice" ? esc(q.options.join(" / ")) + ' · 答案 ' + String.fromCharCode(65 + q.answer)
+          : esc(q.answer || "参考要点")) + '</small></div></div>';
+    }).join("");
+    box.innerHTML =
+      '<p class="isd-map-key">题库双来源：<b>AI 依教材编写</b>（离线读取九章标题、小节与术语生成，标注章节与来源，非联网大模型）；' +
+      '<b>教师上传</b>（须标明选择题/简答题、针对教材第几章，现场发题与趣味闯关共用）。</p>' +
+      '<div class="isd-bank-sum"><span>AI 教材题库 <b>' + ai.length + '</b> 题</span>' +
+      '<span>教师上传题库 <b>' + tc.length + '</b> 题</span>' +
+      '<button type="button" onclick="ISADLive.regenerateAIBank()">AI 重新依教材生成</button></div>' +
+      '<h4 class="isd-sub-title">AI 教材题库预览（前 6 题，含简答与选择）</h4>' +
+      '<div class="isd-bank-pick">' + aiPreview + '</div>' +
+      '<h4 class="isd-sub-title">教师上传题库（粘贴文本 / CSV / TXT / JSON）</h4>' +
+      '<div class="isd-roster-import"><b>格式：题型|教材章节|题干|选项(用 ; 分隔)|正确答案序号或参考答案|解析</b>' +
+      '<p>题型须写「选择题」或「简答题」，章节须为 1–9；选择题答案填 1–4 序号，简答题第 5 列可填参考答案，选项列留空。也支持 JSON 数组（字段：type/chapter/stem/options/answer/exp）。</p>' +
+      '<pre class="isd-bank-tpl">' + esc(BANK_TEMPLATE.split("\n").slice(1).join("\n")) + '</pre>' +
+      '<textarea id="isdBankText" placeholder="按上方格式粘贴题目，每行一题…"></textarea>' +
+      '<div class="acts"><label class="isd-file-btn">选择 CSV/TXT/JSON 文件<input type="file" id="isdBankFile" accept=".csv,.txt,.json"></label>' +
+      '<button type="button" onclick="ISADLive.importBank()">导入到教师题库</button>' +
+      '<button type="button" class="ghost" onclick="ISADLive.downloadBankTemplate()">下载模板</button>' +
+      '<button type="button" class="ghost" onclick="ISADLive.clearTeacherBank()">清空教师题库</button></div>' +
+      '<div id="isdBankErrors" class="isd-sign-error" hidden></div></div>' +
+      '<h4 class="isd-sub-title">教师题库列表（' + tc.length + '）</h4>' +
+      '<div class="isd-bank-pick">' + (tc.length ? tc.map(function(q){
+        return '<div class="isd-bank-row"><div><span class="tag">' + (q.type === "choice" ? "选择题" : "简答题") +
+          ' · 第 ' + q.chapter + ' 章</span><span class="tag muted">教师上传</span> <b>' + esc(q.stem) + '</b>' +
+          '<small>' + (q.type === "choice" ? esc(q.options.join(" / ")) + ' · 答案 ' + String.fromCharCode(65 + q.answer)
+            : esc(q.refAnswer || q.answer || "参考要点")) + (q.exp ? ' · 解析：' + esc(q.exp) : '') + '</small>' +
+          '</div><button type="button" class="ghost" onclick="ISADLive.deleteBankItem(\'' + esc(q.id) + '\')">删除</button></div>';
+      }).join("") : '<div class="isd-empty">暂无教师上传题目；按上方格式粘贴或上传即可。</div>') + '</div>';
+  }
+
   /* ---------- 同步回调 ---------- */
   function onExternalSync(){
     renderDanmakuLog(); renderActivity(); renderLiveTask(); renderLesson();
-    renderSessionPanel(); renderLessonBanner();
+    renderSessionPanel(); renderBank(); renderLessonBanner();
     maybeShowLessonModal(); maybeShowTaskModal();
+    ensureCountdown();
   }
 
   /* ---------- UI 注入 ---------- */
@@ -5921,6 +6457,9 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     '<section class="isd-panel wide" id="isdSessionPanel" hidden><div class="isd-head"><b>每节课考勤与活跃归档（教师）</b>' +
       '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdSessionBody"></div></section>' +
 
+    '<section class="isd-panel wide" id="isdBankPanel" hidden><div class="isd-head"><b>题库管理 · AI 依教材编写 / 教师上传</b>' +
+      '<button type="button" onclick="ISADClassroom.closePanels()">×</button></div><div class="isd-body" id="isdBankBody"></div></section>' +
+
     '<div class="isd-lesson-banner" id="isdLessonBanner" hidden></div>' +
 
     '<div class="isd-modal" id="isdTaskModal" hidden>' +
@@ -5928,6 +6467,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         '<span class="isd-auth-kicker">课堂随堂作答</span>' +
         '<h3>教师现场题目</h3>' +
         '<p class="isd-modal-meta" id="isdTaskModalMeta"></p>' +
+        '<div class="isd-task-countdown">剩余作答时间 <b id="isdTaskCountdown">--:--</b></div>' +
         '<div class="isd-modal-body">' +
           '<div class="isd-task-stem" id="isdTaskModalStem"></div>' +
           '<div class="isd-task-choices" id="isdTaskChoices"></div>' +
@@ -5956,6 +6496,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   function openLiveTask(){ return C().openPanel("isdLiveTaskPanel"); }
   function openLesson(){ return C().openPanel("isdLessonPanel"); }
   function openSession(){ return C().openPanel("isdSessionPanel"); }
+  function openBank(){ return C().openPanel("isdBankPanel"); }
 
   var inited = false;
   function init(){
@@ -5965,7 +6506,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(document.body && !el("isdActivityPanel")) document.body.insertAdjacentHTML("beforeend", PANELS_HTML);
     /* 把新面板加入课堂面板白名单，复用统一开关与权限提示 */
     C0.PANEL_ACCESS = C0.PANEL_ACCESS || { public:{}, teacher:{}, student:{} };
-    ["isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel"].forEach(function(k){
+    ["isdActivityPanel","isdDmPanel","isdLiveTaskPanel","isdLessonPanel","isdSessionPanel","isdBankPanel"].forEach(function(k){
       C0.PANEL_ACCESS.teacher[k] = 1;
     });
     /* 在快捷栏追加入口：仅对应角色可见，不向学生暴露活跃度与弹幕记录 */
@@ -5976,7 +6517,8 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         '<button type="button" class="fun" onclick="ISADLive.openLiveTask()">现场发题</button>' +
         '<button type="button" onclick="ISADLive.openActivity()">课堂活跃度</button>' +
         '<button type="button" onclick="ISADLive.openDanmakuLog()">弹幕记录</button>' +
-        '<button type="button" onclick="ISADLive.openSession()">课程归档</button>');
+        '<button type="button" onclick="ISADLive.openSession()">课程归档</button>' +
+        '<button type="button" onclick="ISADLive.openBank()">题库管理</button>');
     }
     var qs = el("isdQuickStudent");
     if(qs && qs.insertAdjacentHTML && !el("isdStuTaskBtn")){
@@ -5990,7 +6532,8 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         '<button type="button" class="isd-dock-btn alert" onclick="ISADLive.openLiveTask()"><i>题</i>现场发题</button>' +
         '<button type="button" class="isd-dock-btn" onclick="ISADLive.openActivity()"><i>活</i>课堂活跃度（教师）</button>' +
         '<button type="button" class="isd-dock-btn" onclick="ISADLive.openDanmakuLog()"><i>幕</i>署名弹幕记录</button>' +
-        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openSession()"><i>档</i>每节课归档</button>');
+        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openSession()"><i>档</i>每节课归档</button>' +
+        '<button type="button" class="isd-dock-btn" onclick="ISADLive.openBank()"><i>库</i>题库管理 / 上传</button>');
     }
     onExternalSync();
     return true;
@@ -5999,7 +6542,9 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   window.ISADLive = {
     init:init, sendDanmaku:sendDanmaku, activityOf:activityOf, activityRows:activityRows,
     renderActivity:renderActivity, renderDanmakuLog:renderDanmakuLog,
-    publishTask:publishTask, closeTask:closeTask, onTypeChange:onTypeChange, openTaskModal:openTaskModal,
+    publishTask:publishTask, publishBankTask:publishBankTask, closeTask:closeTask,
+    onTypeChange:onTypeChange, openTaskModal:openTaskModal, getLimitSec:getLimitSec,
+    saveLimitDraft:saveLimitDraft, setBankFilter:setBankFilter, bankQuestions:bankQuestions,
     closeTaskModal:closeTaskModal, submitTaskChoice:submitTaskChoice,
     submitTaskShort:submitTaskShort, gradeTaskAnswer:gradeTaskAnswer,
     downloadAnswerFile:downloadAnswerFile, maybeShowTaskModal:maybeShowTaskModal,
@@ -6007,8 +6552,11 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     maybeShowLessonModal:maybeShowLessonModal, closeLessonModal:closeLessonModal,
     renderLesson:renderLesson, renderSessionPanel:renderSessionPanel,
     renderLessonBanner:renderLessonBanner, onExternalSync:onExternalSync,
+    renderBank:renderBank, importBank:importBank, importBankFromText:importBankFromText,
+    normalizeBankJson:normalizeBankJson, downloadBankTemplate:downloadBankTemplate,
+    regenerateAIBank:regenerateAIBank, deleteBankItem:deleteBankItem, clearTeacherBank:clearTeacherBank,
     openActivity:openActivity, openDanmakuLog:openDanmakuLog,
-    openLiveTask:openLiveTask, openLesson:openLesson, openSession:openSession,
+    openLiveTask:openLiveTask, openLesson:openLesson, openSession:openSession, openBank:openBank,
     _init:init
   };
   if(document.readyState === "loading") document.addEventListener("DOMContentLoaded", init);
