@@ -348,4 +348,44 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
   border:1px solid #E0A294;color:#8B3A2B;font-size:14px;font-weight:700}
 .isd-sign-error[hidden]{display:none}
 
-@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast{display:none!important}}
+/* ---------- v1.6 署名弹幕 / 活跃度 / 现场发题 / 上课下课 ---------- */
+.isd-act-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:var(--card,#FCFAF7);
+  border:1px solid var(--line,#E0DAD0);border-radius:12px;overflow:hidden}
+.isd-act-table th,.isd-act-table td{padding:9px 10px;text-align:center;border-bottom:1px solid rgba(110,135,142,.14)}
+.isd-act-table th{background:rgba(143,175,166,.16);color:#3F5B60;font-size:13px;font-weight:700}
+.isd-act-table td small{display:block;font-size:11px;color:#8B857C;font-weight:400}
+.isd-act-table .isd-score{color:#8B5E3C;font-size:17px}
+.isd-act-table.compact td,.isd-act-table.compact th{padding:7px 8px;font-size:13px}
+.isd-dm-log{max-height:460px;overflow:auto;display:flex;flex-direction:column;gap:8px}
+.isd-dm-row{display:flex;align-items:center;gap:10px;padding:10px 13px;border-radius:11px;
+  background:var(--card,#FCFAF7);border:1px solid var(--line,#E0DAD0);font-size:14px}
+.isd-dm-row .dot{width:10px;height:10px;border-radius:50%;flex:0 0 10px}
+.isd-dm-row .meta{font-weight:700;color:#3F5B60;white-space:nowrap}
+.isd-dm-row .txt{flex:1;color:#4A4741;word-break:break-word}
+.isd-dm-row .time{font-size:12px;color:#8B857C;white-space:nowrap}
+.isd-opt-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.isd-ans-line{display:flex;align-items:center;gap:10px;font-size:14px;font-weight:700;color:#5A7578}
+.isd-ans-line select{border:1px solid var(--line,#E0DAD0);border-radius:9px;padding:7px 10px;
+  font:inherit;font-size:14px;background:#fff;color:#3F5B60}
+.isd-sub-title{margin:18px 0 8px;font-size:15px;color:#3F5B60}
+.isd-task-now{padding:14px 16px;border-radius:13px;background:rgba(191,165,112,.12);
+  border:1px solid rgba(191,165,112,.4)}
+.isd-task-now b{display:block;font-size:16px;color:#3F4A4E;margin:7px 0 4px}
+.isd-task-now small{display:block;font-size:13px;color:#6E6A63;line-height:1.6}
+.isd-task-now .acts{margin-top:10px;display:flex;gap:8px;flex-wrap:wrap}
+.isd-task-stem{font-size:17px;font-weight:700;color:#3F4A4E;line-height:1.6;margin-bottom:14px}
+.isd-task-choices{display:grid;gap:9px}
+.isd-task-opt{border:1px solid rgba(110,135,142,.45);border-radius:12px;padding:12px 15px;text-align:left;
+  font:inherit;font-size:16px;font-weight:600;cursor:pointer;background:#FCFAF7;color:#3F5B60}
+.isd-task-opt:hover{background:rgba(143,175,166,.18);border-color:#6E878E}
+.isd-task-short label{display:block;margin-bottom:12px;font-size:14px}
+.isd-task-short textarea{width:100%;min-height:110px;border:1px solid var(--line,#E0DAD0);border-radius:10px;
+  padding:10px 12px;font:inherit;font-size:15px;background:#fff;color:#3F4A4E;resize:vertical;margin-top:6px}
+.isd-task-short input[type=file]{width:100%;text-align:left;letter-spacing:0;font-size:14px;padding:8px;margin-top:6px;
+  border:1px dashed rgba(110,135,142,.5);border-radius:10px;background:#fff}
+.isd-task-short .acts{display:flex;gap:8px;flex-wrap:wrap}
+.isd-lesson-banner{padding:10px 16px;background:#3F5B60;color:#F6F2EA;font-size:15px;font-weight:700;
+  text-align:center;letter-spacing:.5px;position:sticky;top:0;z-index:9600}
+.isd-lesson-banner[hidden]{display:none}
+.isd-modal-card.wide{max-width:640px}
+@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner{display:none!important}}
