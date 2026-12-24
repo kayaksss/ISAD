@@ -12,3 +12,27 @@
 .cf-issue-error{color:#cf1322;}
 .cf-issue-warn{color:#ad6800;}
 .cf-issue-ok{color:#389e0d;}
+
+/* 弹幕可读性：高对比莫兰迪深色文字 + 浅色胶囊底；颜色由元素内联 style.color 控制 */
+.cf-danmaku-item{
+  color:#2F4F58;
+  background:rgba(252,250,247,.94);
+  border:1px solid rgba(110,135,142,.45);
+  border-radius:999px;
+  padding:5px 15px;
+  font-size:16px;
+  font-weight:700;
+  text-shadow:none;
+  box-shadow:0 4px 14px rgba(74,70,62,.18);
+}
+.cf-dm-pick{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin:8px 0}
+.cf-dm-pick>span{font-size:13px;font-weight:700;color:#5A7578}
+.cf-dm-color{display:flex;gap:7px;flex-wrap:wrap}
+.cf-dm-swatch{width:26px;height:26px;border-radius:50%;border:2px solid rgba(255,255,255,.85);
+  box-shadow:0 0 0 1px #C9C3B8;cursor:pointer;transition:transform .15s,box-shadow .15s}
+.cf-dm-swatch:hover{transform:scale(1.1)}
+.cf-dm-swatch.on{box-shadow:0 0 0 3px #BFA570;transform:scale(1.12)}
+.cf-dm-emoji{display:flex;gap:5px;flex-wrap:wrap}
+.cf-dm-emoji-btn{border:1px solid #E0DAD0;background:#FCFAF7;border-radius:8px;padding:3px 7px;
+  font-size:17px;line-height:1.3;cursor:pointer;transition:background .15s,transform .15s}
+.cf-dm-emoji-btn:hover{background:#F1EEE8;transform:translateY(-2px)}
