@@ -1,20 +1,22 @@
 /* ===========================================================
-   ClassFlow v1.3 · 学生中心课堂增强层
-   可信身份（学号名单核验 / 工号+口令）/ 常驻 AI 助学 / 教材壳内章节
-   举手 / 高能提问 / 随堂闯关 / 考勤 / 数据入仓
-   依赖：window.ClassFlow（只读 roster）、window.ISAD_KNOWLEDGE_INDEX、window.ISAD_CHAPTERS
-   边界：全部为本地演示态，不连接生产云端，不替代服务端鉴权
+   ClassFlow v1.4 · 学生中心课堂增强层
+   班级码 / 身份可信核验 / 常驻 AI 助学 / 教材壳内章节
+   举手 / 高能提问 / 随堂闯关 / 考勤 / 公告弹窗 / 作业与文件登记
+   弹幕颜色与 emoji 入口 / 过程化数据入仓
+   依赖：window.ClassFlow、window.ISAD_KNOWLEDGE_INDEX、window.ISAD_CHAPTERS、window.ISAD_PAGES
+   边界：全部为本地演示态；文件上传仅做浏览器本地登记与缓存，不连接生产云端或服务端鉴权
    =========================================================== */
 (function(){
   "use strict";
 
-  var KEY = "isad_classroom_v13";
+  var KEY = "isad_classroom_v14";
   var ROSTER_KEY = "isad_classflow_roster_v1";
   var COURSE = "信息系统分析与设计";
   var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
+  var DEMO_CLASS_CODE = "ISAD-2026";
   var TEACHER_CODE = "isad-teacher-2026";
 
-  /* 演示名单：学生身份必须经学号 + 实名双重核验；教师身份必须工号 + 口令 */
+  /* 演示名单：学生身份必须经学号 + 实名 + 班级码三重核验；教师身份必须工号 + 口令 */
   var DEMO_STUDENTS = [
     { sid:"2503408001", name:"张三", major:"信息资源管理" },
     { sid:"2503408002", name:"李四", major:"未填写" },
@@ -23,6 +25,21 @@
     { sid:"2503408011", name:"周敏", major:"图书馆学" },
     { sid:"2503408012", name:"吴桐", major:"档案学" }
   ];
+
+  /* 允许的作业文件类型：Word / PDF / PPT / 音频 / 视频 / 文本 / 代码 / 图片 / 压缩包 */
+  var ALLOW_EXT = ("doc docx pdf ppt pptx pps ppsx mp3 wav m4a aac ogg flac mp4 mov webm avi mkv " +
+    "txt md markdown csv json xml py js ts jsx tsx java c cpp cc h hpp cs go rs php rb sql sh bat html css scss " +
+    "png jpg jpeg gif webp bmp svg zip rar 7z").split(" ");
+  var KIND_MAP = {
+    word:"doc docx", pdf:"pdf", ppt:"ppt pptx pps ppsx", audio:"mp3 wav m4a aac ogg flac",
+    video:"mp4 mov webm avi mkv", text:"txt md markdown csv", code:"json xml py js ts jsx tsx java c cpp cc h hpp cs go rs php rb sql sh bat html css scss",
+    image:"png jpg jpeg gif webp bmp svg", archive:"zip rar 7z"
+  };
+  var KIND_LABEL = { word:"Word", pdf:"PDF", ppt:"PPT", audio:"音频", video:"视频",
+    text:"文本", code:"代码", image:"图片", archive:"压缩包", other:"文件" };
+  var MAX_INLINE = 180 * 1024;   /* ≤180KB 的文件保存 dataUrl，支持本地下载预览 */
+  var MAX_TEXT_PREVIEW = 60 * 1024;
+  var TEXT_EXT = ("txt md markdown csv json xml py js ts jsx tsx java c cpp cc h hpp cs go rs php rb sql sh bat html css scss").split(" ");
 
   var QUIZ = [
     { stem:"需求分析阶段的核心产出是什么？", options:["需求规格说明书","项目计划书","测试报告","用户手册"], answer:0,
@@ -37,20 +54,46 @@
 
   var HOT_WORDS = ["什么是智能体","需求规格说明书","RAG 原理","可行性四维度","RTM"];
   var PUBLIC_PANELS = { isdAIPanel:1, isdMapPanel:1, isdQuizPanel:1 };
-  var TEACHER_PANELS = { isdAttPanel:1, isdHandPanel:1, isdQWallPanel:1, isdPatchPanel:1 };
-  var STUDENT_PANELS = { isdAskPanel:1 };
+  var TEACHER_PANELS = { isdAttPanel:1, isdHandPanel:1, isdQWallPanel:1, isdPatchPanel:1,
+    isdClassPanel:1, isdNoticePanel:1, isdAssignPanel:1, isdSubPanel:1 };
+  var STUDENT_PANELS = { isdAskPanel:1, isdClassPanel:1, isdNoticeStuPanel:1, isdAssignStuPanel:1 };
 
   function now(){
     try { return new Date().toISOString(); } catch(e){ return ""; }
   }
+  function uid(prefix){ return (prefix || "id") + Date.now() + Math.floor(Math.random() * 10000); }
   function esc(s){
     return String(s == null ? "" : s)
       .replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
       .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
   }
+  function sizeText(n){
+    n = Number(n) || 0;
+    if(n < 1024) return n + " B";
+    if(n < 1024 * 1024) return (n / 1024).toFixed(1) + " KB";
+    return (n / (1024 * 1024)).toFixed(2) + " MB";
+  }
+  function kindOf(ext){
+    for(var k in KIND_MAP){
+      if((" " + KIND_MAP[k] + " ").indexOf(" " + ext + " ") > -1) return k;
+    }
+    return "other";
+  }
   function fresh(){
-    return { version:"1.3", identity:null, draftRole:"student", draftCode:"", roster:[], attendance:{},
-      hands:[], questions:[], quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0, chapter:0 };
+    return {
+      version:"1.4", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
+      classes: makeDefaultClasses(), roster:[], attendance:{}, hands:[], questions:[],
+      notices:[], assignments:[], submissions:[], readNotices:[],
+      quiz:{ idx:0, picked:null, correct:0, answered:0 }, patchCount:0, chapter:0
+    };
+  }
+  function makeDefaultClasses(){
+    var c = {};
+    c[DEMO_CLASS_CODE] = {
+      code:DEMO_CLASS_CODE, teacherSid:"T0001", teacherName:"演示教师",
+      course:COURSE, className:CLASS_NAME, createdAt:now(), members:[]
+    };
+    return c;
   }
   function load(){
     try {
@@ -59,6 +102,7 @@
       if(!d || typeof d !== "object") return fresh();
       var base = fresh();
       Object.keys(base).forEach(function(k){ if(d[k] === undefined) d[k] = base[k]; });
+      if(!d.classes || !Object.keys(d.classes).length) d.classes = makeDefaultClasses();
       return d;
     } catch(e){ return fresh(); }
   }
@@ -75,13 +119,20 @@
   function el(id){ return document.getElementById(id); }
   function hidden(node, on){ if(node) node.hidden = !!on; }
   function val(id){ var n = el(id); return n && n.value ? String(n.value).trim() : ""; }
+  function setVal(id, v){ var n = el(id); if(n) n.value = v; }
   function role(){ return state.identity ? state.identity.role : ""; }
+  function myClass(){ return state.identity && state.identity.classCode ? state.classes[state.identity.classCode] : null; }
   function requireRole(want, what){
     if(role() !== want){ toast(what + "仅" + (want === "teacher" ? "教师" : "学生") + "身份可用", "warn"); return false; }
     return true;
   }
+  function inClass(rec){
+    var code = state.identity && state.identity.classCode;
+    return !code || !rec || rec.classCode === code;
+  }
+  function cls(list){ return (list || []).filter(inClass); }
 
-  /* ---------- 可信身份 ---------- */
+  /* ---------- 可信身份 + 班级码 ---------- */
   function syncRoster(){
     if(window.ClassFlow && window.ClassFlow.getRoster){
       var r = window.ClassFlow.getRoster();
@@ -104,6 +155,13 @@
     if(window.ClassFlowCloud && window.ClassFlowCloud.checkTeacherCode) return !!window.ClassFlowCloud.checkTeacherCode(code);
     return code === TEACHER_CODE;
   }
+  function newClassCode(sid){
+    var tail = String(sid || "").replace(/\D/g, "").slice(-4) || "0001";
+    var code = "ISAD-" + tail + "-" + Math.floor(10 + Math.random() * 89);
+    var guard = 0;
+    while(state.classes[code] && guard++ < 20) code = "ISAD-" + tail + "-" + Math.floor(10 + Math.random() * 89);
+    return code;
+  }
   function renderAuth(){
     var root = el("isdAuth");
     if(root) hidden(root, !!state.identity);
@@ -116,13 +174,21 @@
     if(sidInput && !sidInput.value) sidInput.value = state.draftRole === "teacher" ? "T0001" : "2503408001";
     var codeWrap = el("isdCodeWrap");
     if(codeWrap) hidden(codeWrap, state.draftRole !== "teacher");
+    var classWrap = el("isdClassCodeWrap");
+    if(classWrap) hidden(classWrap, state.draftRole !== "student");
+    var classInput = el("isdClassCode");
+    if(classInput && !classInput.value) classInput.value = state.classCode || DEMO_CLASS_CODE;
+    var ownClassWrap = el("isdOwnClassWrap");
+    if(ownClassWrap) hidden(ownClassWrap, state.draftRole !== "teacher");
+    var ownClassInput = el("isdOwnClass");
+    if(ownClassInput && !ownClassInput.value) ownClassInput.value = val("isdClass") || CLASS_NAME;
     var codeInput = el("isdCode");
     if(codeInput) codeInput.value = state.draftCode || "";
     var hint = el("isdAuthHint");
     if(hint){
       hint.textContent = state.draftRole === "teacher"
-        ? "教师入口：工号格式 T0001，口令由课程组发放（现场演示口令见“演示”面板）。学生学号无法通过此入口。"
-        : "学生入口：学号 + 实名必须与课程名单一致；演示可用 2503408001 / 张三。学生不能进入教师端。";
+        ? "教师入口：工号 T0001 + 口令，核验通过后自动创建/绑定班级码，可邀请全班学生加入。"
+        : "学生入口：学号 + 实名 + 教师给出的班级码（演示班级码 ISAD-2026）；核验后身份锁定。";
     }
     var lock = el("isdLockNote");
     if(lock) hidden(lock, !state.identity);
@@ -135,6 +201,7 @@
   function submitIdentity(){
     if(state.identity){ toast("已完成身份认证，无需重复提交", "warn"); return false; }
     var name = val("isdName"), sid = val("isdSid"), code = val("isdCode");
+    var joinCode = (val("isdClassCode") || state.classCode || DEMO_CLASS_CODE).toUpperCase();
     if(!name){ toast("请填写实名后再进入课堂", "warn"); return false; }
     var course = val("isdCourse") || COURSE;
     var className = val("isdClass") || CLASS_NAME;
@@ -145,21 +212,51 @@
       if(!/^\d{8,12}$/.test(sid)){ toast("学号需为 8–12 位数字", "warn"); return false; }
       var hit = findStudent(sid, name);
       if(!hit){ toast("学号与实名未匹配课程名单，学生身份核验失败", "warn"); return false; }
+      var clsObj = state.classes[joinCode];
+      if(!clsObj){ toast("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码", "warn"); return false; }
+      /* 防止同一学号冒充加入多个班级 */
+      var other = null;
+      for(var ck in state.classes){
+        var c = state.classes[ck];
+        if(ck !== joinCode && c.members && c.members.some(function(m){ return m.sid === sid; })) other = c;
+      }
+      if(other){ toast("该学号已加入「" + other.className + "」，如需转班请联系教师", "warn"); return false; }
+      var already = clsObj.members && clsObj.members.some(function(m){ return m.sid === sid; });
+      if(!already){
+        if(!clsObj.members) clsObj.members = [];
+        clsObj.members.push({ sid:sid, name:name, major:hit.专业 || hit.major || "", joinedAt:now(), status:"正常" });
+      }
+      state.classCode = joinCode;
       state.identity = { role:"student", name:name, sid:sid, major:hit.专业 || hit.major || "",
-        course:course, className:className, time:now(), locked:true };
+        course:clsObj.course || course, className:clsObj.className || className,
+        teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true };
     } else {
       if(/^\d{8,12}$/.test(sid)){
         toast("学生学号不能进入教师端；请使用工号与教师口令", "warn"); return false;
       }
       if(!/^T\d{3,5}$/i.test(sid)){ toast("教师工号格式应为 T0001 形式", "warn"); return false; }
       if(!code || !checkTeacherCode(code)){ toast("教师工号或口令校验失败，教师身份未授予", "warn"); return false; }
-      state.identity = { role:"teacher", name:name, sid:sid.toUpperCase(), course:course,
-        className:className, time:now(), locked:true };
+      var mine = null;
+      for(var k in state.classes){
+        if(String(state.classes[k].teacherSid).toUpperCase() === sid.toUpperCase()){ mine = state.classes[k]; break; }
+      }
+      if(!mine){
+        var nc = newClassCode(sid);
+        mine = { code:nc, teacherSid:sid.toUpperCase(), teacherName:name, course:course,
+          className:val("isdOwnClass") || className, createdAt:now(), members:[] };
+        state.classes[nc] = mine;
+      } else {
+        mine.teacherName = name;
+      }
+      state.classCode = mine.code;
+      state.identity = { role:"teacher", name:name, sid:sid.toUpperCase(), course:mine.course,
+        className:mine.className, teacherName:name, classCode:mine.code, time:now(), locked:true };
     }
     state.draftCode = code;
     state.patchCount++;
     save(); renderIdentity(); renderAuth(); refreshAll();
-    toast((role() === "teacher" ? "教师" : "学生") + "身份核验通过：" + name + "（身份已锁定）");
+    toast((role() === "teacher" ? "教师" : "学生") + "身份核验通过：" + name + " · 班级码 " + state.identity.classCode);
+    if(role() === "student") maybeShowNoticeModal();
     return true;
   }
   function showAuth(){
@@ -177,17 +274,50 @@
     var chip = el("isdIdentityChip");
     if(chip){
       var id = state.identity;
-      chip.textContent = id ? (id.role === "teacher" ? "教师 · " : "学生 · ") + id.name : "未验证身份";
+      chip.textContent = id ? (id.role === "teacher" ? "教师 · " : "学生 · ") + id.name + " · " + id.classCode : "未验证身份";
       chip.className = "isd-chip" + (id && id.role === "teacher" ? " teacher" : "");
-      chip.setAttribute("title", "身份已锁定，不可自行切换");
+      chip.setAttribute("title", "身份已锁定，班级码 " + (id ? id.classCode : "未加入"));
       chip.onclick = null;
     }
     var label = el("isdDockLabel");
     if(label) label.textContent = role() === "teacher" ? "教师工作台" : "学习工具";
-    var studentOnly = el("isdDockStudent"), teacherOnly = el("isdDockTeacher");
+    var studentOnly = el("isdDockStudent"), teacherOnly = el("isdDockTeacher"), guestOnly = el("isdDockGuest");
     if(studentOnly) hidden(studentOnly, role() !== "student");
     if(teacherOnly) hidden(teacherOnly, role() !== "teacher");
+    if(guestOnly) hidden(guestOnly, !!state.identity);
     renderQuick();
+  }
+  function copyClassCode(){
+    var code = myClass() ? myClass().code : (state.identity && state.identity.classCode);
+    if(!code){ toast("尚未加入班级", "warn"); return false; }
+    try {
+      if(navigator && navigator.clipboard && navigator.clipboard.writeText){
+        navigator.clipboard.writeText(code);
+      }
+    } catch(e){}
+    renderClass();
+    toast("班级码 " + code + " 已复制，可发给学生加入");
+    return true;
+  }
+  function resetClassCode(){
+    if(!requireRole("teacher", "更换班级码")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var old = c.code, freshCode = newClassCode(state.identity.sid);
+    c.code = freshCode;
+    state.classes[freshCode] = c;
+    delete state.classes[old];
+    ["notices","assignments","submissions","hands","questions"].forEach(function(key){
+      (state[key] || []).forEach(function(r){ if(r.classCode === old) r.classCode = freshCode; });
+    });
+    for(var sid in state.attendance){
+      if(state.attendance[sid] && state.attendance[sid].classCode === old) state.attendance[sid].classCode = freshCode;
+    }
+    state.classCode = freshCode;
+    state.identity.classCode = freshCode;
+    save(); renderIdentity(); renderClass(); refreshAll();
+    toast("已更换班级码为 " + freshCode + "，旧班级码失效");
+    return true;
   }
 
   /* ---------- 常驻可见：快捷栏 + AI 悬浮球 ---------- */
@@ -197,25 +327,38 @@
     if(stu) hidden(stu, role() !== "student");
     if(tea) hidden(tea, role() !== "teacher");
     var nowEl = el("isdChapterNow");
-    if(nowEl) nowEl.textContent = state.chapter ? "第 " + state.chapter + " 章" : "教材门户";
+    var loc = state.chapter ? "第 " + state.chapter + " 章" : "教材门户";
+    if(nowEl) nowEl.textContent = loc + (state.identity && state.identity.classCode ? " · " + state.identity.classCode : "");
     var stat = el("isdQuickStats");
-    if(stat) stat.textContent = "举手 " + state.hands.length + " · 提问 " + state.questions.length +
-      " · 闯关 " + state.quiz.correct + "/" + state.quiz.answered;
+    var unread = countUnread();
+    if(stat) stat.textContent = "举手 " + cls(state.hands).length + " · 提问 " + cls(state.questions).length +
+      " · 公告 " + (unread ? unread + " 未读" : cls(state.notices).length) +
+      " · 作业 " + cls(state.assignments).length + " · 闯关 " + state.quiz.correct + "/" + state.quiz.answered;
   }
   function onChapter(n){
     state.chapter = n || 0; save(); renderQuick();
   }
   function toggleAIBubble(){ openPanel("isdAIPanel"); }
+  function openDanmakuPanel(){
+    if(window.ClassFlow && window.ClassFlow.openDanmaku){
+      window.ClassFlow.openDanmaku();
+      toast("弹幕支持自选深色与 emoji；在弹幕面板颜色板/表情栏中选择");
+      return true;
+    }
+    toast("ClassFlow 弹幕模块未就绪", "warn"); return false;
+  }
 
   /* ---------- 面板开关 ---------- */
   function closePanels(){
-    ["isdAIPanel","isdMapPanel","isdQuizPanel","isdHandPanel","isdAskPanel","isdQWallPanel","isdAttPanel","isdPatchPanel"].forEach(function(id){
+    ["isdAIPanel","isdMapPanel","isdQuizPanel","isdHandPanel","isdAskPanel","isdQWallPanel",
+     "isdAttPanel","isdPatchPanel","isdClassPanel","isdNoticePanel","isdNoticeStuPanel",
+     "isdAssignPanel","isdAssignStuPanel","isdSubPanel"].forEach(function(id){
       hidden(el(id), true);
     });
   }
   function openPanel(id){
     if(PUBLIC_PANELS[id]){
-      /* AI 助学 / 学习地图 / 随堂闯关是面向所有读者的学习功能，无需身份 */
+      /* AI 助学 / 学习地图 / 随堂闯关面向所有读者，无需身份 */
     } else if(!state.identity){
       renderAuth(); toast("该功能需先完成课堂身份验证", "warn"); return false;
     } else if(TEACHER_PANELS[id] && role() !== "teacher"){
@@ -234,6 +377,11 @@
     if(id === "isdQWallPanel") renderQuestionWall();
     if(id === "isdAttPanel") renderAttendance();
     if(id === "isdPatchPanel") renderPatch();
+    if(id === "isdClassPanel") renderClass();
+    if(id === "isdNoticePanel") renderNoticeTeacher();
+    if(id === "isdNoticeStuPanel") renderNoticeStudent();
+    if(id === "isdAssignPanel") renderAssignTeacher();
+    if(id === "isdAssignStuPanel") renderAssignStudent();
     return true;
   }
   function toggleDock(){
@@ -298,7 +446,7 @@
       log.insertAdjacentHTML("beforeend", '<div class="isd-msg ai"><span class="who">教材助学助手</span>' + answer + '</div>');
       log.scrollTop = log.scrollHeight;
     }
-    var input = el("isdAIInput"); if(input) input.value = "";
+    setVal("isdAIInput", "");
     return answer.replace(/<[^>]+>/g, "");
   }
   function renderAI(){
@@ -320,7 +468,7 @@
       (state.chapter ? "第" + state.chapter + "章" : "教材门户") + " · 不联网，不替代教师答疑";
   }
 
-  /* ---------- 学习地图 / 简洁目录：点击后壳内进入章节 ---------- */
+  /* ---------- 学习地图 / 简洁目录 ---------- */
   function renderMap(){
     var box = el("isdMapStage");
     if(!box) return;
@@ -343,6 +491,40 @@
       }
       return '<div class="isd-map-col"><h4>' + st.name + '</h4>' + items.join("") + '</div>';
     }).join("");
+  }
+
+  /* ---------- 我的班级：班级码与成员 ---------- */
+  function renderClass(){
+    var box = el("isdClassBody");
+    if(!box) return;
+    var c = myClass();
+    var id = state.identity || {};
+    if(role() === "teacher" && c){
+      var members = c.members || [];
+      box.innerHTML =
+        '<div class="isd-code-card"><span>本班班级码（发给学生加入）</span><b>' + esc(c.code) + '</b>' +
+        '<div class="acts"><button type="button" onclick="ISADClassroom.copyClassCode()">复制班级码</button>' +
+        '<button type="button" onclick="ISADClassroom.resetClassCode()">更换班级码</button></div></div>' +
+        '<p class="isd-map-key">' + esc(id.course || c.course) + ' · ' + esc(id.className || c.className) +
+        ' · 已加入 <b>' + members.length + '</b> 名学生。学生输入班级码后，举手、提问、作业、公告与弹幕都会归属到本班，与其他班级互不混淆。</p>' +
+        '<div class="isd-list">' + (members.length ? members.map(function(m){
+          var att = state.attendance[m.sid];
+          return '<div class="isd-item"><span class="who">' + esc(m.name) + '</span><span class="sid">' + esc(m.sid) +
+            '</span><span class="txt">' + esc(m.major || "未填写") + '</span><span class="tag">' +
+            esc(att ? att.status : "正常") + '</span><span class="time">' + esc((m.joinedAt || "").slice(0,10)) + '</span></div>';
+        }).join("") : '<div class="isd-empty">暂无学生加入；请把班级码告诉学生。</div>') + '</div>';
+    } else if(role() === "student" && c){
+      box.innerHTML =
+        '<div class="isd-code-card student"><span>你所在的班级</span><b>' + esc(c.code) + '</b>' +
+        '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) + '</small></div>' +
+        '<p class="isd-map-key">加入本班后，你的举手、提问、课堂练习与作业提交都会带上班级码，教师可按班管理；你不能查看或切换其他班级。</p>' +
+        '<div class="isd-list">' + ((c.members || []).map(function(m){
+          return '<div class="isd-item"><span class="who">' + esc(m.name) + (m.sid === id.sid ? '（我）' : '') +
+            '</span><span class="sid">' + esc(m.sid.slice(0,4) + "****") + '</span></div>';
+        }).join("") || '<div class="isd-empty">本班暂无其他成员</div>') + '</div>';
+    } else {
+      box.innerHTML = '<div class="isd-empty">请先完成身份验证</div>';
+    }
   }
 
   /* ---------- 随堂闯关 ---------- */
@@ -387,38 +569,42 @@
   function renderHand(){
     var teacherBox = el("isdHandList"), studentBox = el("isdMyHand");
     var id = state.identity || {};
+    var rows = cls(state.hands);
     if(studentBox){
-      var mine = state.hands.filter(function(h){ return h.sid === id.sid && !h.handled; })[0];
+      var mine = rows.filter(function(h){ return h.sid === id.sid && !h.handled; })[0];
       studentBox.innerHTML = mine ? '<div class="isd-item"><span class="who">已举手</span><span class="txt">' +
         esc(mine.time) + '</span><button type="button" onclick="ISADClassroom.cancelHand()">取消</button></div>' :
         '<div class="isd-empty">你还没有举手。需要老师关注时点一下「我要举手」。</div>';
     }
     if(teacherBox){
-      teacherBox.innerHTML = state.hands.length ? state.hands.map(function(h){
+      teacherBox.innerHTML = rows.length ? rows.map(function(h){
         return '<div class="isd-item' + (h.handled ? ' done' : '') + '"><span class="who">' + esc(h.name) + '</span>' +
           '<span class="sid">' + esc(h.sid) + '</span><span class="txt">' + esc(h.time) + '</span>' +
           (h.handled ? '<span class="time">已回应</span>' : '<button type="button" onclick="ISADClassroom.markHand(' + h.id + ')">标记已回应</button>') +
           '</div>';
-      }).join("") : '<div class="isd-empty">暂无学生举手</div>';
+      }).join("") : '<div class="isd-empty">本班暂无学生举手</div>';
     }
     renderQuick();
   }
   function raiseHand(){
     if(!requireRole("student", "举手")) return false;
-    var dup = state.hands.filter(function(h){ return h.sid === state.identity.sid && !h.handled; })[0];
+    var dup = state.hands.filter(function(h){ return h.sid === state.identity.sid && !h.handled &&
+      h.classCode === state.identity.classCode; })[0];
     if(dup){ toast("你已举过手，老师会看到你", "warn"); return false; }
-    state.hands.unshift({ id:Date.now(), name:state.identity.name, sid:state.identity.sid,
-      course:state.identity.course, className:state.identity.className, time:now(), handled:false });
-    save(); renderHand(); toast("已举手，教师工作台可见"); return true;
+    state.hands.unshift({ id:uid("h"), name:state.identity.name, sid:state.identity.sid,
+      course:state.identity.course, className:state.identity.className,
+      classCode:state.identity.classCode, time:now(), handled:false });
+    save(); renderHand(); toast("已举手，本班教师工作台可见"); return true;
   }
   function cancelHand(){
     if(!requireRole("student", "取消举手")) return false;
-    state.hands = state.hands.filter(function(h){ return !(h.sid === state.identity.sid && !h.handled); });
+    state.hands = state.hands.filter(function(h){ return !(h.sid === state.identity.sid && !h.handled &&
+      h.classCode === state.identity.classCode); });
     save(); renderHand(); toast("已取消举手"); return true;
   }
   function markHand(id){
     if(!requireRole("teacher", "处理举手")) return false;
-    state.hands.forEach(function(h){ if(h.id === id) h.handled = true; });
+    state.hands.forEach(function(h){ if(h.id === id && inClass(h)) h.handled = true; });
     save(); renderHand(); toast("已标记为回应"); return true;
   }
 
@@ -427,7 +613,7 @@
     var box = el("isdMyQuestions");
     if(!box) return;
     var id = state.identity || {};
-    var mine = state.questions.filter(function(q){ return q.sid === id.sid; });
+    var mine = cls(state.questions).filter(function(q){ return q.sid === id.sid; });
     box.innerHTML = mine.length ? mine.map(function(q){
       return '<div class="isd-item' + (q.handled ? ' done' : '') + '"><span class="txt">' + esc(q.text) +
         '</span><span class="time">' + esc(q.time) + (q.handled ? ' · 已处理' : '') + '</span></div>';
@@ -439,16 +625,16 @@
     var text = input && input.value ? input.value.trim() : "";
     if(!text){ toast("请先写下你的问题", "warn"); return false; }
     if(!requireRole("student", "提问")) return false;
-    state.questions.unshift({ id:Date.now(), name:state.identity.name, sid:state.identity.sid,
-      course:state.identity.course, className:state.identity.className, text:text, time:now(),
-      handled:false, pinned:false });
-    if(input) input.value = "";
-    save(); renderAsk(); renderQuestionWall(); toast("问题已上墙，教师端可查看"); return true;
+    state.questions.unshift({ id:uid("q"), name:state.identity.name, sid:state.identity.sid,
+      course:state.identity.course, className:state.identity.className, classCode:state.identity.classCode,
+      text:text, time:now(), handled:false, pinned:false });
+    setVal("isdAskInput", "");
+    save(); renderAsk(); renderQuestionWall(); toast("问题已上墙，本班教师端可查看"); return true;
   }
   function renderQuestionWall(){
     var wall = el("isdQWallList");
     if(!wall) return;
-    var qs = state.questions.slice().sort(function(a,b){ return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
+    var qs = cls(state.questions).slice().sort(function(a,b){ return (b.pinned ? 1 : 0) - (a.pinned ? 1 : 0); });
     wall.innerHTML = qs.length ? qs.map(function(q){
       return '<div class="isd-hot' + (q.pinned ? ' pinned' : '') + '">' +
         '<span class="badge">' + (q.pinned ? '已置顶' : '高能提问') + '</span>' +
@@ -457,28 +643,293 @@
         '<button type="button" onclick="ISADClassroom.pinQuestion(' + q.id + ')">' + (q.pinned ? '取消置顶' : '置顶') + '</button>' +
         '<button type="button" onclick="ISADClassroom.doneQuestion(' + q.id + ')">' + (q.handled ? '恢复待处理' : '标记已处理') + '</button>' +
         '<span class="time">' + esc(q.time) + '</span></div></div>';
-    }).join("") : '<div class="isd-empty">暂无提问上墙</div>';
+    }).join("") : '<div class="isd-empty">本班暂无提问上墙</div>';
   }
   function pinQuestion(id){
     if(!requireRole("teacher", "置顶提问")) return false;
-    state.questions.forEach(function(q){ if(q.id === id) q.pinned = !q.pinned; });
+    state.questions.forEach(function(q){ if(q.id === id && inClass(q)) q.pinned = !q.pinned; });
     save(); renderQuestionWall(); return true;
   }
   function doneQuestion(id){
     if(!requireRole("teacher", "处理提问")) return false;
-    state.questions.forEach(function(q){ if(q.id === id) q.handled = !q.handled; });
+    state.questions.forEach(function(q){ if(q.id === id && inClass(q)) q.handled = !q.handled; });
     save(); renderQuestionWall(); return true;
   }
 
-  /* ---------- 考勤：仅教师 ---------- */
+  /* ---------- 课堂公告：发布 + 未读弹窗提醒 ---------- */
+  function isReadNotice(nid){
+    var sid = state.identity && state.identity.sid ? state.identity.sid : "";
+    return (state.readNotices || []).indexOf(sid + ":" + nid) > -1;
+  }
+  function markReadNotice(nid){
+    var sid = state.identity && state.identity.sid ? state.identity.sid : "";
+    var k = sid + ":" + nid;
+    if((state.readNotices || []).indexOf(k) < 0) state.readNotices.push(k);
+    save();
+  }
+  function countUnread(){
+    if(role() !== "student") return 0;
+    return cls(state.notices).filter(function(n){ return !isReadNotice(n.id); }).length;
+  }
+  function publishNotice(){
+    if(!requireRole("teacher", "发布课堂公告")) return false;
+    var title = val("isdNoticeTitle"), body = val("isdNoticeBody");
+    if(!title || !body){ toast("请填写公告标题与正文", "warn"); return false; }
+    state.notices.unshift({ id:uid("n"), classCode:state.identity.classCode, title:title, body:body,
+      author:state.identity.name, time:now(), pinned:false });
+    setVal("isdNoticeTitle", ""); setVal("isdNoticeBody", "");
+    save(); renderNoticeTeacher(); renderNoticeStudent(); renderQuick();
+    toast("公告已发布给班级 " + state.identity.classCode + "，学生端会弹窗提醒");
+    return true;
+  }
+  function renderNoticeTeacher(){
+    var box = el("isdNoticeList");
+    if(!box) return;
+    if(role() !== "teacher"){ box.innerHTML = '<div class="isd-empty">仅教师身份可见</div>'; return; }
+    var ns = cls(state.notices);
+    box.innerHTML = ns.length ? ns.map(function(n){
+      return '<div class="isd-card"><b>' + esc(n.title) + '</b><small>' + esc(n.author) + ' · ' + esc(n.time) + '</small>' +
+        '<p>' + esc(n.body) + '</p><div class="acts"><button type="button" onclick="ISADClassroom.deleteNotice(' + n.id + ')">撤回</button></div></div>';
+    }).join("") : '<div class="isd-empty">本班暂无公告，可在上方发布。</div>';
+  }
+  function deleteNotice(id){
+    if(!requireRole("teacher", "撤回公告")) return false;
+    state.notices = state.notices.filter(function(n){ return !(n.id === id && inClass(n)); });
+    save(); renderNoticeTeacher(); renderNoticeStudent(); renderQuick(); toast("公告已撤回"); return true;
+  }
+  function renderNoticeStudent(){
+    var box = el("isdNoticeStuList");
+    if(!box) return;
+    if(role() !== "student"){ box.innerHTML = '<div class="isd-empty">仅学生身份可见</div>'; return; }
+    var ns = cls(state.notices);
+    box.innerHTML = ns.length ? ns.map(function(n){
+      var unread = !isReadNotice(n.id);
+      return '<div class="isd-card' + (unread ? ' unread' : '') + '">' +
+        (unread ? '<span class="tag hot">未读</span>' : '') + '<b>' + esc(n.title) + '</b>' +
+        '<small>' + esc(n.author) + ' · ' + esc(n.time) + '</small><p>' + esc(n.body) + '</p>' +
+        '<div class="acts"><button type="button" onclick="ISADClassroom.showNotice(' + n.id + ')">查看并确认</button></div></div>';
+    }).join("") : '<div class="isd-empty">本班暂无课堂公告</div>';
+    renderQuick();
+  }
+  function showNotice(id){
+    var n = null;
+    cls(state.notices).forEach(function(x){ if(x.id === id) n = x; });
+    if(n) fillNoticeModal(n);
+    return !!n;
+  }
+  function fillNoticeModal(n){
+    var heading = el("isdNoticeModalTitle");
+    if(heading) heading.textContent = n.title || "课堂公告";
+    var body = el("isdNoticeModalBody");
+    if(body) body.textContent = n.body || "";
+    var meta = el("isdNoticeModalMeta");
+    if(meta) meta.textContent = (n.author || "授课教师") + " · " + (n.time || "") + " · 班级 " + (n.classCode || "");
+    var modal = el("isdNoticeModal");
+    if(modal){ modal.setAttribute("data-nid", n.id); hidden(modal, false); }
+    markReadNotice(n.id);
+    renderNoticeStudent(); renderQuick();
+  }
+  function maybeShowNoticeModal(){
+    if(role() !== "student") return false;
+    var unread = cls(state.notices).filter(function(n){ return !isReadNotice(n.id); });
+    if(!unread.length) return false;
+    fillNoticeModal(unread[0]);
+    return true;
+  }
+  function ackNotice(){
+    var modal = el("isdNoticeModal");
+    hidden(modal, true);
+    maybeShowNoticeModal();
+    return true;
+  }
+
+  /* ---------- 课堂作业与多格式文件登记 ---------- */
+  function publishAssignment(){
+    if(!requireRole("teacher", "发布课堂作业")) return false;
+    var title = val("isdAssignTitle"), desc = val("isdAssignDesc"), due = val("isdAssignDue");
+    if(!title){ toast("请填写作业标题", "warn"); return false; }
+    state.assignments.unshift({ id:uid("a"), classCode:state.identity.classCode, title:title, desc:desc,
+      due:due || "不限", author:state.identity.name, time:now() });
+    setVal("isdAssignTitle", ""); setVal("isdAssignDesc", ""); setVal("isdAssignDue", "");
+    save(); renderAssignTeacher(); renderAssignStudent(); renderQuick();
+    toast("作业已发布给班级 " + state.identity.classCode);
+    return true;
+  }
+  function deleteAssignment(id){
+    if(!requireRole("teacher", "删除作业")) return false;
+    state.assignments = state.assignments.filter(function(a){ return !(a.id === id && inClass(a)); });
+    state.submissions = state.submissions.filter(function(s){ return s.assignmentId !== id; });
+    save(); renderAssignTeacher(); renderAssignStudent(); renderQuick(); toast("作业已删除"); return true;
+  }
+  function findAssignment(id){
+    var found = null;
+    cls(state.assignments).forEach(function(a){ if(a.id === id) found = a; });
+    return found;
+  }
+  function renderAssignTeacher(){
+    var box = el("isdAssignList");
+    if(!box) return;
+    if(role() !== "teacher"){ box.innerHTML = '<div class="isd-empty">仅教师身份可见</div>'; return; }
+    var as = cls(state.assignments);
+    box.innerHTML = as.length ? as.map(function(a){
+      var subs = cls(state.submissions).filter(function(s){ return s.assignmentId === a.id; });
+      return '<div class="isd-card"><b>' + esc(a.title) + '</b>' +
+        '<small>截止：' + esc(a.due) + ' · ' + esc(a.author) + ' · ' + esc(a.time.slice(0,10)) + '</small>' +
+        (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') +
+        '<div class="acts"><button type="button" onclick="ISADClassroom.openSubmissions(\'' + a.id + '\')">查看提交（' + subs.length + '）</button>' +
+        '<button type="button" onclick="ISADClassroom.deleteAssignment(\'' + a.id + '\')">删除</button></div></div>';
+    }).join("") : '<div class="isd-empty">本班暂无作业，可在上方发布。</div>';
+  }
+  function renderAssignStudent(){
+    var box = el("isdAssignStuList");
+    if(!box) return;
+    if(role() !== "student"){ box.innerHTML = '<div class="isd-empty">仅学生身份可见</div>'; return; }
+    var as = cls(state.assignments), id = state.identity || {};
+    box.innerHTML = as.length ? as.map(function(a){
+      var mine = cls(state.submissions).filter(function(s){ return s.assignmentId === a.id && s.sid === id.sid; })[0];
+      var form = mine
+        ? '<div class="isd-sub-done">已提交 ' + (mine.files || []).length + ' 个文件 · ' + esc(mine.time) +
+          (mine.grade ? ' · 评分 ' + esc(mine.grade) : '') + (mine.comment ? '<br>教师评语：' + esc(mine.comment) : '') + '</div>'
+        : '<div class="isd-upload-row"><input type="file" multiple id="isdFile_' + esc(a.id) + '" accept="' +
+          "." + ALLOW_EXT.join(",.") + '"><textarea id="isdNote_' + esc(a.id) + '" placeholder="提交说明（可选）"></textarea>' +
+          '<button type="button" onclick="ISADClassroom.submitAssignment(\'' + a.id + '\')">提交作业文件</button></div>';
+      return '<div class="isd-card"><b>' + esc(a.title) + '</b>' +
+        '<small>截止：' + esc(a.due) + ' · ' + esc(a.author) + '</small>' +
+        (a.desc ? '<p>' + esc(a.desc) + '</p>' : '') + form + '</div>';
+    }).join("") : '<div class="isd-empty">本班暂无课堂作业</div>';
+    renderQuick();
+  }
+  function collectFiles(input){
+    var list = (input && input.files) ? input.files : [];
+    var out = [], skipped = [];
+    for(var i=0;i<list.length;i++){
+      var f = list[i];
+      var nm = String(f.name || ""), ext = (nm.split(".").pop() || "").toLowerCase();
+      if(ALLOW_EXT.indexOf(ext) < 0){ skipped.push(nm); continue; }
+      out.push({ file:f, name:nm, size:Number(f.size) || 0, sizeText:sizeText(f.size),
+        ext:ext, kind:kindOf(ext), kindLabel:KIND_LABEL[kindOf(ext)],
+        dataUrl:"", preview:"", stored:"meta", lastModified:f.lastModified || 0 });
+    }
+    if(skipped.length) toast("已跳过不支持的格式：" + skipped.join("、"), "warn");
+    return out;
+  }
+  function readFileIntoRecord(rec, done){
+    var f = rec.file;
+    if(!f || !window.FileReader){ done(); return; }
+    try {
+      var reader = new FileReader();
+      var asText = TEXT_EXT.indexOf(rec.ext) > -1 && rec.size <= MAX_TEXT_PREVIEW;
+      reader.onload = function(){
+        try {
+          if(asText) rec.preview = String(reader.result || "").slice(0, 600);
+          if(rec.size <= MAX_INLINE) rec.dataUrl = String(reader.result || "");
+          rec.stored = rec.dataUrl ? "local" : "meta";
+        } catch(e){}
+        done();
+      };
+      reader.onerror = function(){ done(); };
+      if(asText) reader.readAsText(f, "utf-8");
+      else if(rec.size <= MAX_INLINE) reader.readAsDataURL(f);
+      else done();
+    } catch(e){ done(); }
+  }
+  function submitAssignment(assignmentId){
+    if(!requireRole("student", "提交作业")) return false;
+    var a = findAssignment(assignmentId);
+    if(!a){ toast("作业不存在或不属于本班", "warn"); return false; }
+    var dup = cls(state.submissions).filter(function(s){ return s.assignmentId === assignmentId && s.sid === state.identity.sid; })[0];
+    if(dup){ toast("你已提交过这份作业，如需重交请联系教师", "warn"); return false; }
+    var files = collectFiles(el("isdFile_" + assignmentId));
+    var note = val("isdNote_" + assignmentId);
+    if(!files.length && !note){ toast("请选择作业文件或填写说明", "warn"); return false; }
+    var rec = { id:uid("s"), classCode:state.identity.classCode, assignmentId:assignmentId,
+      assignmentTitle:a.title, sid:state.identity.sid, name:state.identity.name,
+      files:files.map(function(x){ return { name:x.name, size:x.size, sizeText:x.sizeText, ext:x.ext,
+        kind:x.kind, kindLabel:x.kindLabel, dataUrl:"", preview:"", stored:"meta" }; }),
+      note:note, time:now(), grade:"", comment:"", status:"待批阅" };
+    state.submissions.unshift(rec);
+    save(); renderAssignStudent(); renderAssignTeacher();
+    var pending = files.length;
+    files.forEach(function(f, idx){
+      readFileIntoRecord(f, function(){
+        rec.files[idx].dataUrl = f.dataUrl;
+        rec.files[idx].preview = f.preview;
+        rec.files[idx].stored = f.stored;
+        if(--pending === 0) save();
+      });
+    });
+    toast("已提交 " + files.length + " 个文件（本地演示登记；真实部署需接入文件存储）");
+    return true;
+  }
+  function openSubmissions(assignmentId){
+    if(!requireRole("teacher", "查看提交")) return false;
+    var a = findAssignment(assignmentId);
+    if(!a){ toast("作业不存在", "warn"); return false; }
+    var subs = cls(state.submissions).filter(function(s){ return s.assignmentId === assignmentId; });
+    var box = el("isdSubList"), title = el("isdSubTitle");
+    if(title) title.textContent = "提交记录 · " + a.title;
+    if(box){
+      box.innerHTML = subs.length ? subs.map(function(s){
+        var fl = (s.files || []).map(function(f, i){
+          var dl = f.dataUrl
+            ? '<button type="button" onclick="ISADClassroom.downloadSubmissionFile(\'' + s.id + '\',' + i + ')">下载</button>'
+            : '<span class="time">仅元信息</span>';
+          return '<div class="isd-file-row"><span class="tag">' + esc(f.kindLabel) + '</span>' +
+            '<span class="fname">' + esc(f.name) + '</span><span class="time">' + esc(f.sizeText) + '</span>' + dl + '</div>';
+        }).join("");
+        return '<div class="isd-card"><b>' + esc(s.name) + '</b><span class="sid">' + esc(s.sid) + '</span>' +
+          '<small>' + esc(s.time) + ' · ' + esc(s.status || "待批阅") + '</small>' +
+          (s.note ? '<p>说明：' + esc(s.note) + '</p>' : '') + (fl || '<p>无附件</p>') +
+          '<div class="acts"><input type="number" id="isdGrade_' + s.id + '" placeholder="分数" value="' + esc(s.grade) + '" style="width:76px">' +
+          '<input type="text" id="isdComment_' + s.id + '" placeholder="评语" value="' + esc(s.comment) + '" style="flex:1;min-width:120px">' +
+          '<button type="button" onclick="ISADClassroom.gradeSubmission(\'' + s.id + '\')">保存批阅</button></div></div>';
+      }).join("") : '<div class="isd-empty">本班暂无提交</div>';
+    }
+    closePanels();
+    hidden(el("isdSubPanel"), false);
+    return true;
+  }
+  function gradeSubmission(subId){
+    if(!requireRole("teacher", "批阅作业")) return false;
+    var hit = null;
+    cls(state.submissions).forEach(function(s){ if(s.id === subId) hit = s; });
+    if(!hit) return false;
+    hit.grade = val("isdGrade_" + subId);
+    hit.comment = val("isdComment_" + subId);
+    hit.status = "已批阅";
+    save(); openSubmissions(hit.assignmentId);
+    toast("已保存批阅结果");
+    return true;
+  }
+  function downloadSubmissionFile(subId, idx){
+    if(!state.identity){ toast("请先验证身份", "warn"); return false; }
+    var hit = null;
+    state.submissions.forEach(function(s){ if(s.id === subId && inClass(s)) hit = s; });
+    var f = hit && hit.files && hit.files[idx];
+    if(!f) return false;
+    if(!f.dataUrl){ toast("大文件在本地演示中仅登记元信息；真实交付需服务端对象存储", "warn"); return false; }
+    try {
+      var a = document.createElement("a");
+      a.href = f.dataUrl; a.download = f.name;
+      document.body.appendChild(a); a.click(); document.body.removeChild(a);
+      return true;
+    } catch(e){ toast("当前环境不支持下载", "warn"); return false; }
+  }
+
+  /* ---------- 考勤：仅教师，按班级隔离 ---------- */
   function renderAttendance(){
     var box = el("isdAttList");
     if(!box) return;
-    var rows = syncRoster();
+    var c = myClass();
+    var cc = state.identity ? state.identity.classCode : "";
+    var rows = (c && c.members && c.members.length)
+      ? c.members.map(function(m){ return { 学号:m.sid, 姓名:m.name, 状态:state.attendance[m.sid] ? state.attendance[m.sid].status : "正常" }; })
+      : syncRoster();
     if(!rows.length){
       rows = DEMO_STUDENTS.map(function(s){ return { 学号:s.sid, 姓名:s.name, 状态:"正常" }; });
     }
-    box.innerHTML = rows.map(function(r, i){
+    box.innerHTML = '<p class="isd-map-key">仅显示班级码 <b>' + esc(cc || "未加入班级") +
+      '</b> 下已加入的学生；点姓名可快速切换请假 / 正常。</p>' + rows.map(function(r, i){
       var sid = String(r.学号 || ""), nm = String(r.姓名 || "");
       var st = state.attendance[sid] ? state.attendance[sid].status : (r.状态 || "正常");
       function btn(status, cls){
@@ -500,8 +951,11 @@
         try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch(e){}
       }
     }
-    state.attendance[sid] = { status:status, time:now(), operator:(state.identity && state.identity.name) || "教师" };
-    save(); renderAttendance(); toast("已标记 " + sid + " 为" + status); return true;
+    state.attendance[sid] = { status:status, time:now(), operator:(state.identity && state.identity.name) || "教师",
+      classCode:state.identity.classCode };
+    var c = myClass();
+    if(c && c.members) c.members.forEach(function(m){ if(m.sid === sid) m.status = status; });
+    save(); renderAttendance(); renderClass(); toast("已标记 " + sid + " 为" + status); return true;
   }
 
   /* ---------- 过程化数据入仓补丁 ---------- */
@@ -514,17 +968,25 @@
       文件: "data/sessions/" + stamp + "-" + (id.className || "class").replace(/\s+/g,"") + ".json",
       课程: id.course || COURSE,
       班级: id.className || CLASS_NAME,
+      班级码: id.classCode || "",
       操作人: id.name || "未认证",
       角色: id.role || "guest",
-      身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 实名名单匹配" : "未核验"),
+      身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 实名名单匹配 + 班级码" : "未核验"),
       生成时间: now(),
-      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果"],
+      字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","作答结果","公告","作业提交文件元信息"],
       名单: state.roster || [],
       考勤变更: state.attendance || {},
-      举手记录: state.hands || [],
-      提问记录: state.questions || [],
+      举手记录: cls(state.hands),
+      提问记录: cls(state.questions),
+      课堂公告: cls(state.notices),
+      课堂作业: cls(state.assignments),
+      作业提交: cls(state.submissions).map(function(s){
+        return { 作业:s.assignmentTitle, 学号:s.sid, 姓名:s.name, 说明:s.note, 时间:s.time,
+          评分:s.grade, 评语:s.comment,
+          文件:(s.files || []).map(function(f){ return { 名称:f.name, 类型:f.kindLabel, 大小:f.sizeText, 扩展名:f.ext, 存储:f.stored }; }) };
+      }),
       随堂测评: { 答对:state.quiz.correct || 0, 作答数:state.quiz.answered || 0, 题库数:QUIZ.length },
-      隐私处理: "演示数据使用脱敏学号；真实归档须按最小必要原则再次脱敏"
+      隐私处理: "演示数据使用脱敏学号；真实归档须按最小必要原则再次脱敏，文件内容不上仓库"
     };
   }
   function renderPatch(){
@@ -553,7 +1015,9 @@
   }
 
   function refreshAll(){
-    renderIdentity(); renderHand(); renderAsk(); renderQuestionWall(); renderAttendance(); renderAuth(); renderQuick(); renderQuiz(); renderAI();
+    renderIdentity(); renderHand(); renderAsk(); renderQuestionWall(); renderAttendance();
+    renderAuth(); renderQuick(); renderQuiz(); renderAI(); renderClass();
+    renderNoticeTeacher(); renderNoticeStudent(); renderAssignTeacher(); renderAssignStudent();
   }
 
   /* ---------- UI 片段 ---------- */
@@ -562,17 +1026,19 @@
       '<div class="isd-auth-card">' +
         '<span class="isd-auth-kicker">CLASSFLOW · 课堂身份核验</span>' +
         '<h2>进入课堂前，先证明你是谁</h2>' +
-        '<p>学生须用<b>学号 + 实名</b>与课程名单匹配；教师须用<b>工号 + 教师口令</b>。身份核验后锁定，学生不能自行切换为教师。</p>' +
+        '<p>学生须用<b>学号 + 实名 + 班级码</b>加入所在班级；教师须用<b>工号 + 教师口令</b>建班并获得班级码。身份核验后锁定，学生不能自行切换为教师。</p>' +
         '<div class="isd-roles">' +
           '<button type="button" class="isd-role" id="isdRoleStudent" onclick="ISADClassroom.pickRole(\'student\')">' +
-            '<b>我是学生</b><span>学号名单核验，进入后可举手、提问、AI 助学与随堂闯关。</span></button>' +
+            '<b>我是学生</b><span>学号名单核验 + 输入教师班级码，举手、提问、交作业、课堂练习。</span></button>' +
           '<button type="button" class="isd-role" id="isdRoleTeacher" onclick="ISADClassroom.pickRole(\'teacher\')">' +
-            '<b>我是教师</b><span>工号 + 口令核验，进入后可点名、查看举手与高能提问墙。</span></button>' +
+            '<b>我是教师</b><span>工号 + 口令核验，获得班级码并管理全班点名、公告、作业与提问。</span></button>' +
         '</div>' +
         '<div class="isd-auth-fields">' +
           '<label>实名<input type="text" id="isdName" placeholder="请输入姓名"></label>' +
           '<label>学号 / 工号<input type="text" id="isdSid" placeholder="学生填学号，教师填 T0001"></label>' +
           '<span class="isd-code-wrap" id="isdCodeWrap" hidden><label>教师口令<input type="password" id="isdCode" placeholder="课程组发放"></label></span>' +
+          '<span class="isd-code-wrap" id="isdClassCodeWrap"><label>班级码（学生必填）<input type="text" id="isdClassCode" placeholder="如 ISAD-2026"></label></span>' +
+          '<span class="isd-code-wrap" id="isdOwnClassWrap" hidden><label>授课班级（教师建班）<input type="text" id="isdOwnClass" placeholder="如 信息资源管理专业 2024 级 1 班"></label></span>' +
         '</div>' +
         '<label class="isd-auth-wide">课程<input type="text" id="isdCourse" value="' + COURSE + '"></label>' +
         '<label class="isd-auth-wide">课程班级<input type="text" id="isdClass" value="' + CLASS_NAME + '"></label>' +
@@ -582,7 +1048,17 @@
           '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">教师退出</button>' +
         '</div>' +
         '<p class="isd-lock-note" id="isdLockNote" hidden>身份已锁定：学生不可切换身份；教师退出需二次确认。现场演示可用“演示”面板重置。</p>' +
-        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息只写在你的浏览器本地；真实部署须接入服务端鉴权与一次性课堂码。</p>' +
+        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息只写在你的浏览器本地；真实部署须接入服务端鉴权与一次性班级码。</p>' +
+      '</div>' +
+    '</div>' +
+
+    '<div class="isd-modal" id="isdNoticeModal" hidden>' +
+      '<div class="isd-modal-card">' +
+        '<span class="isd-auth-kicker">课堂公告 · 弹窗提醒</span>' +
+        '<h3 id="isdNoticeModalTitle">课堂公告</h3>' +
+        '<p class="isd-modal-meta" id="isdNoticeModalMeta"></p>' +
+        '<div class="isd-modal-body" id="isdNoticeModalBody"></div>' +
+        '<div class="isd-auth-actions"><button type="button" onclick="ISADClassroom.ackNotice()">我知道了</button></div>' +
       '</div>' +
     '</div>';
 
@@ -602,12 +1078,19 @@
       '<button type="button" onclick="ISADClassroom.openPanel(\'isdMapPanel\')">学习地图</button>' +
       '<button type="button" onclick="ISADClassroom.openPanel(\'isdAIPanel\')">AI 助学</button>' +
       '<button type="button" class="fun" onclick="ISADClassroom.openPanel(\'isdQuizPanel\')">趣味闯关</button>' +
+      '<button type="button" onclick="ISADClassroom.openDanmakuPanel()">课堂弹幕</button>' +
       '<span id="isdQuickGuest"><button type="button" onclick="ISADClassroom.showAuth()">学生入口</button>' +
       '<button type="button" onclick="ISADClassroom.pickRole(\'teacher\');ISADClassroom.showAuth()">教师入口</button></span>' +
-      '<span id="isdQuickStudent"><button type="button" onclick="ISADClassroom.raiseHand()">我要举手</button>' +
-      '<button type="button" onclick="ISADClassroom.openPanel(\'isdAskPanel\')">我要提问</button></span>' +
-      '<span id="isdQuickTeacher"><button type="button" onclick="ISADClassroom.openPanel(\'isdAttPanel\')">课堂点名</button>' +
-      '<button type="button" class="fun" onclick="ISADClassroom.openPanel(\'isdQWallPanel\')">高能提问墙</button></span>' +
+      '<span id="isdQuickStudent"><button type="button" onclick="ISADClassroom.openPanel(\'isdClassPanel\')">我的班级</button>' +
+      '<button type="button" onclick="ISADClassroom.raiseHand()">我要举手</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdAskPanel\')">我要提问</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdNoticeStuPanel\')">课堂公告</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdAssignStuPanel\')">课堂作业</button></span>' +
+      '<span id="isdQuickTeacher"><button type="button" onclick="ISADClassroom.openPanel(\'isdClassPanel\')">我的班级</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdAttPanel\')">课堂点名</button>' +
+      '<button type="button" class="fun" onclick="ISADClassroom.openPanel(\'isdQWallPanel\')">高能提问墙</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdNoticePanel\')">发布公告</button>' +
+      '<button type="button" onclick="ISADClassroom.openPanel(\'isdAssignPanel\')">课堂作业</button></span>' +
       '<em id="isdQuickStats"></em>' +
     '</div></div>';
 
@@ -623,16 +1106,26 @@
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdMapPanel\')"><i>图</i>学习地图 / 目录</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdQuizPanel\')"><i>玩</i>随堂闯关</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAIPanel\')"><i>AI</i>教材助学助手</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openDanmakuPanel()"><i>弹</i>弹幕颜色 / emoji</button>' +
         '</div>' +
-        '<div id="isdDockStudent">' +
+        '<div id="isdDockGuest">' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.showAuth()"><i>入</i>凭班级码加入</button>' +
+        '</div>' +
+        '<div id="isdDockStudent" hidden>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdClassPanel\')"><i>班</i>我的班级 / 班级码</button>' +
           '<button type="button" class="isd-dock-btn alert" onclick="ISADClassroom.raiseHand()"><i>手</i>我要举手</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAskPanel\')"><i>问</i>我要提问</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdNoticeStuPanel\')"><i>公</i>课堂公告</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAssignStuPanel\')"><i>业</i>课堂作业 / 提交</button>' +
         '</div>' +
         '<div id="isdDockTeacher" hidden>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdClassPanel\')"><i>码</i>我的班级 / 班级码</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.importRoster()"><i>单</i>导入 / 查看名单</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAttPanel\')"><i>勤</i>课堂点名</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdHandPanel\')"><i>手</i>举手列表</button>' +
           '<button type="button" class="isd-dock-btn alert" onclick="ISADClassroom.openPanel(\'isdQWallPanel\')"><i>燃</i>高能提问墙</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdNoticePanel\')"><i>公</i>发布课堂公告</button>' +
+          '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdAssignPanel\')"><i>业</i>发布 / 批阅作业</button>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdPatchPanel\')"><i>仓</i>生成入仓补丁</button>' +
         '</div>' +
       '</div>' +
@@ -652,6 +1145,34 @@
     '<section class="isd-panel" id="isdQuizPanel" hidden><div class="isd-head"><b>趣味课堂 · 随堂闯关</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
       '<div class="isd-body" id="isdQuizBody"></div></section>' +
 
+    '<section class="isd-panel wide" id="isdClassPanel" hidden><div class="isd-head"><b>我的班级 · 班级码与成员</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body" id="isdClassBody"></div></section>' +
+
+    '<section class="isd-panel wide" id="isdNoticePanel" hidden><div class="isd-head"><b>发布课堂公告（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">公告发布后，本班学生进入课堂会收到弹窗提醒，未读公告在公告列表中高亮。</p>' +
+      '<div class="isd-edit-grid"><input type="text" id="isdNoticeTitle" placeholder="公告标题，例如：第 3 章课前预习要求">' +
+      '<textarea id="isdNoticeBody" placeholder="公告正文…"></textarea>' +
+      '<button type="button" onclick="ISADClassroom.publishNotice()">发布公告给本班</button></div>' +
+      '<div class="isd-list" id="isdNoticeList"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdNoticeStuPanel" hidden><div class="isd-head"><b>课堂公告（学生）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><div class="isd-list" id="isdNoticeStuList"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdAssignPanel" hidden><div class="isd-head"><b>课堂作业 · 发布与批阅（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">支持 Word / PDF / PPT / 音频 / 视频 / txt / md / 代码 / 图片 / 压缩包。本地演示仅做浏览器内文件登记与小文件缓存，真实传输需服务端对象存储。</p>' +
+      '<div class="isd-edit-grid"><input type="text" id="isdAssignTitle" placeholder="作业标题，例如：第 3 章用例图练习">' +
+      '<input type="text" id="isdAssignDue" placeholder="截止时间，例如：2026-12-30 23:59">' +
+      '<textarea id="isdAssignDesc" placeholder="作业要求、命名规范与提交说明…"></textarea>' +
+      '<button type="button" onclick="ISADClassroom.publishAssignment()">发布作业给本班</button></div>' +
+      '<div class="isd-list" id="isdAssignList"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdAssignStuPanel" hidden><div class="isd-head"><b>课堂作业 · 提交（学生）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><p class="isd-map-key">选择文件后点「提交作业文件」，可一次提交多个；支持 Word、PDF、PPT、音视频、文本、代码、图片与压缩包。</p>' +
+      '<div class="isd-list" id="isdAssignStuList"></div></div></section>' +
+
+    '<section class="isd-panel wide" id="isdSubPanel" hidden><div class="isd-head"><b id="isdSubTitle">提交记录</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
+      '<div class="isd-body"><div class="isd-list" id="isdSubList"></div></div></section>' +
+
     '<section class="isd-panel" id="isdHandPanel" hidden><div class="isd-head"><b>举手列表（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
       '<div class="isd-body"><div class="isd-list" id="isdHandList"></div></div></section>' +
 
@@ -660,15 +1181,14 @@
       '<button type="button" onclick="ISADClassroom.submitQuestion()">发送提问</button></div><div class="isd-list" id="isdMyQuestions"></div></div></section>' +
 
     '<section class="isd-panel wide" id="isdQWallPanel" hidden><div class="isd-head"><b>高能提问墙（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
-      '<div class="isd-body"><p class="isd-map-key">借鉴直播间高能弹幕：学生提问带姓名、学号与班级上墙，教师可置顶或标记已处理。</p>' +
+      '<div class="isd-body"><p class="isd-map-key">借鉴直播间高能弹幕：本班学生提问带姓名、学号与班级上墙，教师可置顶或标记已处理。</p>' +
       '<div class="isd-qwall" id="isdQWallList"></div></div></section>' +
 
     '<section class="isd-panel" id="isdAttPanel" hidden><div class="isd-head"><b>课堂点名 · 快速标记（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
-      '<div class="isd-body"><p class="isd-map-key">点姓名快速切换请假 / 正常；也可分别标记请假、缺勤。状态同步到 ClassFlow 名单并可生成入仓补丁。</p>' +
-      '<div class="isd-att" id="isdAttList"></div></div></section>' +
+      '<div class="isd-body"><div class="isd-att" id="isdAttList"></div></div></section>' +
 
     '<section class="isd-panel wide" id="isdPatchPanel" hidden><div class="isd-head"><b>课堂数据入仓补丁（教师）</b><button type="button" onclick="ISADClassroom.closePanels()">×</button></div>' +
-      '<div class="isd-body isd-patch"><p class="isd-map-key">把名单、考勤变更、举手、提问与测评结果生成可版本化的 JSON 文本；下载后提交到仓库 data/sessions/，不自动写生产云端。</p>' +
+      '<div class="isd-body isd-patch"><p class="isd-map-key">把本班名单、考勤变更、举手、提问、公告、作业提交与测评结果生成可版本化的 JSON 文本；下载后提交到仓库 data/sessions/，不自动写生产云端。</p>' +
       '<pre id="isdPatchPreview"></pre><div class="acts"><button type="button" onclick="ISADClassroom.downloadPatch()">下载 JSON 补丁</button>' +
       '<button type="button" onclick="ISADClassroom.renderPatch()">刷新预览</button></div></div></section>' +
 
@@ -683,6 +1203,7 @@
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
+    if(role() === "student") maybeShowNoticeModal();
   }
 
   window.ISADClassroom = {
@@ -693,7 +1214,13 @@
     markHand:markHand, submitQuestion:submitQuestion, pinQuestion:pinQuestion, doneQuestion:doneQuestion,
     setAttendance:setAttendance, importRoster:importRoster, buildPatch:buildPatch,
     downloadPatch:downloadPatch, renderPatch:renderPatch, refreshAll:refreshAll,
-    toggleAIBubble:toggleAIBubble, onChapter:onChapter,
+    toggleAIBubble:toggleAIBubble, onChapter:onChapter, openDanmakuPanel:openDanmakuPanel,
+    copyClassCode:copyClassCode, resetClassCode:resetClassCode, renderClass:renderClass,
+    publishNotice:publishNotice, deleteNotice:deleteNotice, showNotice:showNotice,
+    ackNotice:ackNotice, maybeShowNoticeModal:maybeShowNoticeModal, countUnread:countUnread,
+    publishAssignment:publishAssignment, deleteAssignment:deleteAssignment,
+    submitAssignment:submitAssignment, openSubmissions:openSubmissions,
+    gradeSubmission:gradeSubmission, downloadSubmissionFile:downloadSubmissionFile,
     _state:function(){ return state; }
   };
 
