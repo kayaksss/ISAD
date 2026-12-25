@@ -35,6 +35,8 @@ def read(p):
 
 
 PAGES = "https://kayaksss.github.io/ISAD/html%E6%95%99%E6%9D%90/"
+# 教材图片/媒体在仓库根目录的 images/ 与 media/ 下，不在 html教材/ 下
+ASSET_ROOT = "https://kayaksss.github.io/ISAD/"
 PAGES_KEY = {
     "课程实验环境.html": "lab",
     "project-packs.html": "packs",
@@ -89,7 +91,7 @@ def clean_html(src, rewrite_assets=True):
                 val = val[3:]
             elif val.startswith("./"):
                 val = val[2:]
-            return 'src="' + PAGES + urlquote(val) + '"'
+            return 'src="' + ASSET_ROOT + urlquote(val) + '"'
         body = re.sub(r'src="([^"]+)"', src_repl, body)
     return body
 
@@ -877,6 +879,86 @@ CHAPTER_CSS = r"""
   #isdChapterBody .side{position:static;max-height:none}
   #isdChapterBody .content{padding:20px 18px 30px!important}
 }
+
+/* ===== v1.8.1 教材章节配色统一：莫兰迪低饱和 + 知识点高对比 ===== */
+#isdChapterBody{color:#333B3C}
+#isdChapterBody .content{background:linear-gradient(180deg,#FCFBF8,#FAF7F2)!important}
+#isdChapterBody p,#isdChapterBody li,#isdChapterBody td,#isdChapterBody blockquote{color:#333B3C!important}
+#isdChapterBody h1{color:#22383D!important;font-size:32px!important;line-height:1.45;
+  padding-bottom:14px!important;border-bottom:2px solid rgba(110,135,142,.28)!important}
+#isdChapterBody h2{color:#23474E!important;font-size:22px!important}
+#isdChapterBody h3{color:#24383C!important;font-size:20px!important}
+#isdChapterBody h4{color:#2B555C!important;font-size:17.5px!important}
+/* 关键术语/重点加粗：统一成深青色并加重，避免紫、土黄、浅灰混用 */
+#isdChapterBody p b,#isdChapterBody p strong,#isdChapterBody li b,#isdChapterBody li strong,
+#isdChapterBody td b,#isdChapterBody td strong,#isdChapterBody .card b,#isdChapterBody .callout b,
+#isdChapterBody .goal b,#isdChapterBody .casebox b,#isdChapterBody .readbox b,#isdChapterBody .lit-note b{
+  color:#1B4A54!important;font-weight:800}
+#isdChapterBody p a,#isdChapterBody li a,#isdChapterBody td a{color:#25606C!important;
+  text-decoration:underline!important;text-decoration-color:rgba(94,124,130,.45);text-underline-offset:3px}
+/* 三个“课程导学 / 课程内容 / 练习思考”大条：由高饱和蓝橙绿改为低饱和浅底 + 深字 */
+#isdChapterBody h2.part,#isdChapterBody h2.part.p1{background:linear-gradient(90deg,#E5EEEC,#F2EFE7)!important;
+  color:#1B454E!important;border-left:8px solid #5E7C82!important;border-radius:14px!important;
+  padding:12px 20px!important;font-size:22px!important;letter-spacing:1px;box-shadow:0 6px 16px rgba(74,70,62,.06)!important}
+#isdChapterBody h2.part.p2{background:linear-gradient(90deg,#F5E7E2,#F8F1E6)!important;
+  color:#6E3F37!important;border-left-color:#B98079!important}
+#isdChapterBody h2.part.p3{background:linear-gradient(90deg,#E7F0E6,#F1F4EB)!important;
+  color:#315539!important;border-left-color:#7E9A80!important}
+#isdChapterBody h3.sec-h{color:#1F3B40!important;border-left:5px solid #B98079!important;padding-left:12px!important}
+/* 章节小标签与模块徽章：统一低饱和色系，取消紫/亮蓝/纯白冲击 */
+#isdChapterBody .tagx{background:#4F6E76!important;color:#fff!important;border-radius:999px!important;padding:3px 12px!important;font-weight:700}
+#isdChapterBody .f-tag{background:#B98079!important;color:#fff!important;border-radius:999px!important;padding:3px 11px!important}
+#isdChapterBody .m-tag{background:#9C7B52!important;color:#fff!important;border-radius:999px!important;padding:3px 11px!important}
+#isdChapterBody .tag{background:#E7EFED!important;color:#2A5058!important;border:1px solid rgba(94,124,130,.35)!important;border-radius:999px!important}
+#isdChapterBody .mod{border-radius:999px!important;padding:2px 11px!important;font-weight:700;border:1px solid transparent}
+#isdChapterBody .mod.mod-kb{background:#E7F0E6!important;color:#315539!important;border-color:rgba(126,154,128,.5)!important}
+#isdChapterBody .mod.mod-theory{background:#F4EBD9!important;color:#6B5327!important;border-color:rgba(191,165,112,.6)!important}
+#isdChapterBody .mod.mod-ideo{background:#F6E7E3!important;color:#74423B!important;border-color:rgba(201,150,143,.55)!important}
+#isdChapterBody .mod.mod-lead{background:#E7EFED!important;color:#2A5058!important;border-color:rgba(110,135,142,.45)!important}
+/* 侧栏目录：柔和浅底 + 深字高亮，当前小节清晰可辨 */
+#isdChapterBody .side{padding:14px 12px!important}
+#isdChapterBody .side h4{color:#35555C!important;font-size:13.5px!important;letter-spacing:1px;
+  border-bottom:1px dashed rgba(110,135,142,.32);padding-bottom:8px!important}
+#isdChapterBody .side a{color:#3B4746!important;font-size:14.5px!important;border-radius:10px!important;
+  padding:8px 11px!important;transition:background .15s,color .15s;background:transparent!important;
+  border:1px solid transparent!important;margin-bottom:2px}
+#isdChapterBody .side a:hover{background:rgba(110,135,142,.10)!important;color:#1B454E!important}
+#isdChapterBody .side a.cur{background:rgba(110,135,142,.18)!important;color:#143C44!important;
+  font-weight:800!important;box-shadow:inset 3px 0 0 #5E7C82}
+#isdChapterBody .side .navpart{display:block;margin:12px 0 4px!important;padding:6px 11px!important;
+  border-radius:9px!important;font-size:13.5px!important;font-weight:800;letter-spacing:.6px;
+  background:#E5EEEC!important;color:#1F4A53!important;border-left:4px solid #5E7C82}
+#isdChapterBody .side .navpart.p1{background:#E5EEEC!important;color:#1F4A53!important;border-left-color:#5E7C82}
+#isdChapterBody .side .navpart.p2{background:#F5E7E2!important;color:#6E3F37!important;border-left-color:#B98079}
+#isdChapterBody .side .navpart.p3{background:#E7F0E6!important;color:#315539!important;border-left-color:#7E9A80}
+/* 三类知识框：导学/案例/拓展用不同浅色区分，帮助扫读层级 */
+#isdChapterBody .goal{background:linear-gradient(180deg,#ECF3F0,#F7FAF7)!important;
+  border:1px solid rgba(126,154,128,.4)!important;border-left:5px solid #7E9A80!important;border-radius:14px!important}
+#isdChapterBody .casebox{background:linear-gradient(180deg,#F8F1E3,#FCF8EF)!important;
+  border:1px solid rgba(191,165,112,.48)!important;border-left:5px solid #BFA570!important;border-radius:14px!important}
+#isdChapterBody .readbox{background:linear-gradient(180deg,#F8EEEB,#FCF6F3)!important;
+  border:1px solid rgba(201,150,143,.45)!important;border-left:5px solid #C9968F!important;border-radius:14px!important}
+#isdChapterBody .callout{background:#F4F6F3!important;border:1px solid rgba(110,135,142,.26)!important;
+  border-left:5px solid #6E878E!important;border-radius:12px!important}
+#isdChapterBody .callout.tip{background:#ECF3EC!important;border-left-color:#7E9A80!important}
+#isdChapterBody .callout.warn{background:#F8F0E4!important;border-left-color:#BFA570!important}
+#isdChapterBody .callout.quote{background:#F2F5F4!important;border-left-color:#8B9EA1!important}
+#isdChapterBody .callout.src{background:#F5F3EE!important;border-left-color:#C9BEAA!important}
+/* 辅助说明文字提亮到可读灰，不再用发虚的浅灰 */
+#isdChapterBody .lit-meta,#isdChapterBody .cap,#isdChapterBody .cunit,#isdChapterBody .callout.src,
+#isdChapterBody .progress-txt,#isdChapterBody small,#isdChapterBody figcaption{color:#59645F!important}
+/* 表格：浅青灰表头 + 深字 + 斑马纹，长表格更好扫读 */
+#isdChapterBody table{font-size:15px!important;border-collapse:separate!important;border-spacing:0;
+  border-radius:12px;overflow:hidden;box-shadow:0 4px 14px rgba(74,70,62,.06)}
+#isdChapterBody th{background:#E5EEEC!important;color:#173F47!important;font-weight:800!important;
+  font-size:15px!important;border-bottom:2px solid rgba(94,124,130,.35)!important}
+#isdChapterBody td{font-size:15px!important;background:#FCFBF8;border-bottom:1px solid rgba(224,218,208,.8)!important}
+#isdChapterBody tr:nth-child(even) td{background:#F7F4EE}
+/* 插图：统一圆角、细边框与轻阴影，和莫兰迪卡片融合 */
+#isdChapterBody figure{margin:18px 0!important}
+#isdChapterBody img{max-width:100%;height:auto;border-radius:12px;border:1px solid rgba(224,218,208,.9);
+  box-shadow:0 6px 18px rgba(74,70,62,.10);background:#fff}
+#isdChapterBody .wxfig{background:#F7F4EE!important;border:1px solid var(--line)!important;border-radius:14px!important;padding:12px!important}
 """
 
 SHELL_JS = r"""
