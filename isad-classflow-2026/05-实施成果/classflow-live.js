@@ -547,8 +547,10 @@
       else if(status === "请假") summary.leave++;
       else if(status === "缺勤") summary.absent++;
       else summary.unsigned++;
-      att.push({ sid:m.sid, name:m.name, 考勤:status, 签到时间:rec ? rec.time : "", 请假标记时间:
-        (s.attendance[m.sid] && s.attendance[m.sid].time) || "" });
+      att.push({ sid:m.sid, name:m.name, 考勤:status, 签到时间:rec ? rec.time : "",
+        签到位置核验: rec ? (rec.locOk ? "通过" : (rec.method === "仅动态密码" ? "仅密码签到" : "未通过")) : "",
+        距教室米数: rec && rec.distance != null ? rec.distance : "",
+        请假标记时间:(s.attendance[m.sid] && s.attendance[m.sid].time) || "" });
       var v = activityOf(m.sid, l);
       act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 举手:v.hands, 提问:v.questions,
         随堂作答:v.answers, 作业提交:v.submissions, 活跃分:v.score });
@@ -606,7 +608,7 @@
     }
     var s = st(), l = currentLesson(), on = l && l.status === "on";
     box.innerHTML =
-      '<p class="isd-map-key">流程：发布动态签到密码 → 学生完成签到 → 点「开始上课」，同班级码且已签到的学生端立即提示上课；点「结束下课」后自动汇总本节课每人考勤与活跃度并保存归档。</p>' +
+      '<p class="isd-map-key">流程：发布动态签到密码（可开启「同位置核验」，学生在教室半径内完成签到）→ 点「开始上课」，同班级码且已签到的学生端立即提示上课；点「结束下课」后自动汇总本节课每人考勤与活跃度并保存归档。</p>' +
       '<div class="isd-edit-grid"><input type="text" id="isdLessonTitle" placeholder="课程名称，例如：第 1 节课 · 信息系统与智能体概述">' +
       '<div class="acts">' + (on
         ? '<button type="button" onclick="ISADLive.endLesson()">结束下课并归档</button>'
@@ -626,7 +628,7 @@
       box.innerHTML = '<div class="isd-empty">课程归档仅教师身份可见。</div>'; return;
     }
     var s = st(), list = (s.sessions || []).filter(function(x){ return !s.identity || !x.classCode || x.classCode === s.identity.classCode; });
-    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课」，系统自动计算并保存本节课每名学生的考勤情况与活跃情况；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
+    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课」，系统自动计算并保存本节课每名学生的考勤情况（含签到位置核验结果与距离）与活跃情况；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
       (list.length ? list.map(function(x){
         var u = x.汇总 || {};
         return '<div class="isd-card"><b>' + esc(x.title) + '</b><small>' + esc(x.teacher) + ' · ' +
