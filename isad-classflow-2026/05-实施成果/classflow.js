@@ -36,6 +36,7 @@
     danmakuOn: false,
     danmakuTimer: null,
     dmColor: "#2F4F58",
+    dmSpeed: 1,
     dmEmojis: ["👍","🎉","💡","📝","❓","✨","😊","🤔","🔥","✅","❤️","📌","👏","🌟","📚","🚀"],
     dmPalette: [
       {v:"#2F4F58",n:"雾蓝墨"},{v:"#5A4A63",n:"紫灰"},{v:"#7D4E49",n:"豆沙"},
@@ -47,6 +48,12 @@
     live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[],
            seenDm:Object.create(null), seenQ:Object.create(null), degraded:false, visHandler:null}
   };
+
+  var DM_SPEED_KEY = "isad_classflow_dm_speed_v1";
+  try {
+    var __dmSp = parseFloat(localStorage.getItem(DM_SPEED_KEY));
+    if(__dmSp >= 0.5 && __dmSp <= 3) state.dmSpeed = Math.round(__dmSp * 10) / 10;
+  } catch(e){}
 
   function cloud(){ return window.ClassFlowCloud || null; }
 
@@ -1188,35 +1195,291 @@
     if(window.ISADLive && window.ISADLive.sendDanmaku) return window.ISADLive.sendDanmaku(text, color);
     return shoot(text, color);
   }
-  function shoot(text, color){
-    var layer = byId("cfDanmaku");
-    if(!layer || layer.hidden || !text) return;
-    var item = document.createElement("span");
-    item.className = "cf-danmaku-item";
-    item.textContent = text;
-    item.style.color = color || state.dmColor || "#2F4F58";
-    item.style.top = (6 + Math.random() * 76) + "%";
-    item.style.animationDuration = (10 + Math.random() * 5) + "s";
-    layer.appendChild(item);
-    item.addEventListener("animationend", function(){ item.remove(); });
+  /* ---------------- 弹幕渲染引擎（Canvas 高并发 + 速度调节 + DOM 降级） ----------------
+     设计目标：同时飞行上限 500 条；速度 0.5×–3.0× 可调并记忆；超量进入队列；
+     浏览器无 Canvas 2D（如测试脚本的最小 DOM）时自动降级为逐条 DOM 动画。 */
+  var DM_MAX_ACTIVE = 500;
+  var DM_QUEUE_LIMIT = 2400;
+  var DM_BURST_WORDS = ["需求规格说明书很重要","RAG 先检索再生成","可行性四维度","高内聚低耦合",
+    "RTM 需求追踪矩阵","这道题我会","老师这里再讲一遍","重点已记下","签退也要同位置","太精彩了"];
+  var DM_BURST_COLORS = ["#2F4F58","#5A4A63","#7D4E49","#3E6150","#8A5A2B","#2D3440"];
+  var dmEng = { mode:"idle", layer:null, canvas:null, ctx:null, w:0, h:0, dpr:0,
+    active:[], queue:[], raf:0, lastTs:0, lanes:0, laneH:30, laneTop:0, laneTail:null,
+    spawned:0, peak:0, dropped:0, drawn:0, domActive:0 };
+
+  function dmSpeedLabel(v){
+    v = Number(v);
+    if(v < 0.85) return "慢速";
+    if(v < 1.25) return "标准";
+    if(v < 1.9) return "快速";
+    return "极速";
   }
-  function toggleDanmaku(btn){
-    state.danmakuOn = !state.danmakuOn;
+  function setDanmakuSpeed(v){
+    v = Number(v);
+    if(!isFinite(v)) return false;
+    v = Math.max(0.5, Math.min(3, Math.round(v * 10) / 10));
+    state.dmSpeed = v;
+    try { localStorage.setItem(DM_SPEED_KEY, String(v)); } catch(e){}
+    try {
+      var r = byId("cfDmSpeed");
+      if(r && Math.abs(Number(r.value) - v) > 0.001) r.value = String(v);
+      var t = byId("cfDmSpeedText");
+      if(t) t.textContent = v.toFixed(1) + "×（" + dmSpeedLabel(v) + "）";
+    } catch(e){}
+    return true;
+  }
+  function getDanmakuSpeed(){ return state.dmSpeed; }
+
+  function dmEnsureLayer(){
     var layer = byId("cfDanmaku");
     if(!layer){
       layer = document.createElement("div");
       layer.id = "cfDanmaku";
       layer.className = "cf-danmaku";
-      layer.hidden = true;
       layer.setAttribute("aria-hidden", "true");
       document.body.appendChild(layer);
     }
+    dmEng.layer = layer;
+    return layer;
+  }
+  function dmResize(){
+    var cv = dmEng.canvas, ctx = dmEng.ctx;
+    if(!cv || !ctx) return;
+    var w = Math.max(320, Number(window.innerWidth) || 1280);
+    var h = Math.max(240, Number(window.innerHeight) || 720);
+    var dpr = Math.min(2, Number(window.devicePixelRatio) || 1);
+    if(dmEng.w === w && dmEng.h === h && dmEng.dpr === dpr) return;
+    dmEng.w = w; dmEng.h = h; dmEng.dpr = dpr;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    try { cv.style.width = w + "px"; cv.style.height = h + "px"; } catch(e){}
+    try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch(e){}
+  }
+  function dmSetupCanvas(){
+    if(dmEng.ctx) { dmResize(); return dmEng.ctx; }
+    var layer = dmEnsureLayer(), cv = null, ctx = null;
+    try {
+      cv = document.createElement("canvas");
+      cv.className = "cf-dm-canvas";
+      if(cv && typeof cv.getContext === "function"){
+        ctx = cv.getContext("2d");
+        if(ctx){ layer.innerHTML = ""; layer.appendChild(cv); }
+      }
+    } catch(e){ ctx = null; }
+    if(!ctx){ dmEng.mode = "dom"; dmEng.canvas = null; dmEng.ctx = null; return null; }
+    dmEng.canvas = cv; dmEng.ctx = ctx; dmEng.mode = "canvas";
+    dmEng.laneTail = null;
+    dmResize();
+    return ctx;
+  }
+  function dmLaneLayout(){
+    var h = dmEng.h || 720;
+    var pending = dmEng.active.length + dmEng.queue.length;
+    var laneH = pending > 380 ? 20 : (pending > 140 ? 26 : (pending > 50 ? 30 : 34));
+    var top = Math.round(h * 0.06), bottom = Math.round(h * 0.88);
+    var lanes = Math.max(6, Math.floor((bottom - top) / laneH));
+    var span = bottom - top;
+    dmEng.lanes = lanes;
+    dmEng.laneH = span / lanes;
+    dmEng.laneTop = top;
+    if(!dmEng.laneTail || dmEng.laneTail.length !== lanes){
+      var arr = [];
+      for(var i = 0; i < lanes; i++) arr.push(0);
+      dmEng.laneTail = arr;
+    }
+  }
+  function dmMakeBullet(text, color){
+    var ctx = dmEng.ctx;
+    var font = '700 16px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+    ctx.font = font;
+    var tw = 0;
+    try { tw = ctx.measureText(text).width; } catch(e){ tw = String(text).length * 16; }
+    var w = Math.ceil(Math.max(28, tw) + 28);
+    var base = (dmEng.w || 1280) / 11;   /* 标准速度约 11 秒横穿整屏 */
+    var spd = base * state.dmSpeed * (0.92 + Math.random() * 0.16);
+    return { text:String(text), color:color || "#2F4F58", font:font, w:w, h:28, padX:14,
+      x:dmEng.w + 8, y:0, lane:0, v:spd };
+  }
+  function dmSpawnNext(){
+    dmLaneLayout();
+    var w = dmEng.w || 1280, lanes = dmEng.lanes || 8, gap = 34;
+    var startX = w + 8;
+    while(dmEng.queue.length && dmEng.active.length < DM_MAX_ACTIVE){
+      var head = dmEng.queue[0];
+      var b = dmMakeBullet(head.text, head.color);
+      /* 选轨：优先选尾部已让出间距的轨道；否则选最不拥挤的轨道（高并发时允许同轨重叠） */
+      var best = -1, bestTail = Infinity;
+      for(var i = 0; i < lanes; i++){
+        var tail = dmEng.laneTail[i] || 0;
+        if(tail <= startX - gap && best < 0){ best = i; break; }
+        if(tail < bestTail){ best = i; bestTail = tail; }
+      }
+      if(best < 0) best = 0;
+      b.lane = best;
+      b.y = dmEng.laneTop + best * dmEng.laneH + Math.max(0, (dmEng.laneH - b.h) / 2);
+      dmEng.laneTail[best] = b.x + b.w;
+      dmEng.queue.shift();
+      dmEng.active.push(b);
+      dmEng.spawned++;
+    }
+    if(dmEng.active.length > dmEng.peak) dmEng.peak = dmEng.active.length;
+  }
+  function dmDrawFrame(){
+    var ctx = dmEng.ctx;
+    if(!ctx) return;
+    ctx.clearRect(0, 0, dmEng.w, dmEng.h);
+    for(var i = 0; i < dmEng.active.length; i++){
+      var b = dmEng.active[i];
+      var x = b.x, y = b.y, w = b.w, h = b.h, r = h / 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(252,250,247,0.94)";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(110,135,142,0.45)";
+      ctx.stroke();
+      ctx.font = b.font;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.text, x + b.padX, y + h / 2 + 1);
+      dmEng.drawn++;
+    }
+  }
+  function dmRequestFrame(){
+    var raf = window.requestAnimationFrame;
+    if(typeof raf === "function") return raf(dmTick);
+    try { return setTimeout(function(){ dmTick(Date.now()); }, 16); } catch(e){ return 0; }
+  }
+  function dmCancelFrame(){
+    var caf = window.cancelAnimationFrame;
+    if(dmEng.raf && typeof caf === "function"){ try { caf(dmEng.raf); } catch(e){} }
+    dmEng.raf = 0;
+  }
+  function dmTick(ts){
+    if(!dmEng.ctx || !state.danmakuOn){ dmEng.raf = 0; return; }
+    ts = Number(ts) || Date.now();
+    if(!dmEng.lastTs) dmEng.lastTs = ts;
+    var dt = Math.min(0.05, Math.max(0.001, (ts - dmEng.lastTs) / 1000));
+    dmEng.lastTs = ts;
+    dmSpawnNext();
+    var alive = [];
+    for(var i = 0; i < dmEng.active.length; i++){
+      var b = dmEng.active[i];
+      b.x -= b.v * dt;
+      if(b.x + b.w > -4) alive.push(b);
+    }
+    dmEng.active = alive;
+    dmDrawFrame();
+    if(dmEng.active.length || dmEng.queue.length){
+      dmEng.raf = dmRequestFrame();
+    } else {
+      dmEng.raf = 0; dmEng.lastTs = 0;
+      try { dmEng.ctx.clearRect(0, 0, dmEng.w, dmEng.h); } catch(e){}
+    }
+  }
+  function dmShootDom(layer, text, color){
+    if(dmEng.domActive >= DM_MAX_ACTIVE){ dmEng.dropped++; return false; }
+    var item = document.createElement("span");
+    item.className = "cf-danmaku-item";
+    item.textContent = text;
+    item.style.color = color;
+    item.style.top = (6 + Math.random() * 76) + "%";
+    var dur = (10 + Math.random() * 5) / Math.max(0.5, state.dmSpeed);
+    item.style.animationDuration = dur + "s";
+    layer.appendChild(item);
+    dmEng.domActive++; dmEng.spawned++;
+    if(dmEng.domActive > dmEng.peak) dmEng.peak = dmEng.domActive;
+    item.addEventListener("animationend", function(){
+      item.remove();
+      dmEng.domActive = Math.max(0, dmEng.domActive - 1);
+      dmUpdateStatsUi();
+    });
+    return true;
+  }
+  function dmStats(){
+    var canvasMode = !!dmEng.ctx;
+    return { mode: canvasMode ? "canvas" : "dom",
+      active: canvasMode ? dmEng.active.length : dmEng.domActive,
+      queued: dmEng.queue.length, peak: dmEng.peak, spawned: dmEng.spawned,
+      dropped: dmEng.dropped, speed: state.dmSpeed, maxActive: DM_MAX_ACTIVE,
+      lanes: dmEng.lanes || 0, on: !!state.danmakuOn };
+  }
+  function dmUpdateStatsUi(){
+    var n = byId("cfDmStats");
+    if(!n) return;
+    var s = dmStats();
+    var txt = (s.mode === "canvas" ? "Canvas 引擎" : "DOM 降级") + " · 同时飞行 " + s.active +
+      " / " + s.maxActive + " · 排队 " + s.queued + " · 峰值 " + s.peak +
+      " · 速度 " + Number(s.speed).toFixed(1) + "×";
+    try { n.textContent = txt; } catch(e){}
+  }
+  function dmReset(keepCounters){
+    dmCancelFrame();
+    dmEng.active = []; dmEng.queue = []; dmEng.laneTail = null;
+    dmEng.domActive = 0; dmEng.lastTs = 0;
+    if(dmEng.layer) { try { dmEng.layer.innerHTML = ""; } catch(e){} }
+    if(!keepCounters){ dmEng.spawned = 0; dmEng.peak = 0; dmEng.dropped = 0; dmEng.drawn = 0; }
+    dmUpdateStatsUi();
+  }
+  function clearDanmaku(){ dmReset(false); return true; }
+  function shoot(text, color){
+    if(!text) return false;
+    var layer = dmEnsureLayer();
+    if(!state.danmakuOn){ layer.hidden = true; return false; }
+    var c = color || state.dmColor || "#2F4F58";
+    var ctx = dmSetupCanvas();
+    if(ctx){
+      if(dmEng.queue.length >= DM_QUEUE_LIMIT){ dmEng.dropped++; return false; }
+      dmResize();
+      dmEng.queue.push({ text:String(text), color:c });
+      if(!dmEng.raf){ dmEng.lastTs = 0; dmEng.raf = dmRequestFrame(); }
+    } else {
+      dmShootDom(layer, String(text), c);
+    }
+    dmUpdateStatsUi();
+    return true;
+  }
+  /* 并发压测：一次投放 n 条（n ≤ 1000，同时飞行上限 500，超出排队） */
+  function burstDanmaku(n, prefix){
+    n = parseInt(n, 10);
+    if(!(n > 0)) return 0;
+    n = Math.min(1000, n);
+    if(!state.danmakuOn) return 0;
+    var layer = dmEnsureLayer(), ctx = dmSetupCanvas(), pushed = 0, i;
+    for(i = 0; i < n; i++){
+      var text = (prefix || "并发弹幕") + " #" + (i + 1) + " · " + DM_BURST_WORDS[i % DM_BURST_WORDS.length];
+      var color = DM_BURST_COLORS[i % DM_BURST_COLORS.length];
+      if(ctx){
+        if(dmEng.queue.length >= DM_QUEUE_LIMIT){ dmEng.dropped++; continue; }
+        dmEng.queue.push({ text:text, color:color });
+        pushed++;
+      } else if(dmShootDom(layer, text, color)){
+        pushed++;
+      }
+    }
+    if(ctx){ dmResize(); if(!dmEng.raf){ dmEng.lastTs = 0; dmEng.raf = dmRequestFrame(); } }
+    dmUpdateStatsUi();
+    return pushed;
+  }
+  function toggleDanmaku(btn){
+    state.danmakuOn = !state.danmakuOn;
+    var layer = dmEnsureLayer();
     layer.hidden = !state.danmakuOn;
     if(btn){
       btn.classList.toggle("on", state.danmakuOn);
       btn.setAttribute("aria-pressed", String(state.danmakuOn));
     }
     if(state.danmakuOn){
+      dmReset(false);
       shoot("ClassFlow 弹幕已开启");
       state.danmakuTimer = setInterval(function(){
         shoot(SEEDS[Math.floor(Math.random() * SEEDS.length)]);
@@ -1225,7 +1488,7 @@
     }else{
       clearInterval(state.danmakuTimer);
       state.danmakuTimer = null;
-      layer.innerHTML = "";
+      dmReset(false);
       toast("弹幕已关闭");
     }
   }
@@ -1238,8 +1501,24 @@
     var emojis = state.dmEmojis.map(function(e){
       return '<button type="button" class="cf-dm-emoji-btn" data-dm-emoji="' + e + '" title="插入 ' + e + '">' + e + '</button>';
     }).join("");
+    var speedBlock =
+      '<div class="cf-dm-speed"><span>弹幕速度</span>' +
+        '<input type="range" id="cfDmSpeed" min="0.5" max="3" step="0.1" value="' + Number(state.dmSpeed).toFixed(1) + '" aria-label="弹幕速度">' +
+        '<b id="cfDmSpeedText">' + Number(state.dmSpeed).toFixed(1) + '×（' + dmSpeedLabel(state.dmSpeed) + '）</b>' +
+        '<span class="cf-dm-presets">' +
+          '<button type="button" data-dm-speed="0.6">慢</button>' +
+          '<button type="button" data-dm-speed="1">标准</button>' +
+          '<button type="button" data-dm-speed="1.8">快</button>' +
+          '<button type="button" data-dm-speed="2.6">极速</button>' +
+        '</span>' +
+        '<button type="button" class="cf-dm-burst" id="cfDmBurst">并发演示 500 条</button>' +
+      '</div>' +
+      '<p class="cf-sub" id="cfDmStats">' +
+        (dmEng.ctx ? 'Canvas 引擎' : 'DOM 降级') + ' · 同时飞行上限 ' + DM_MAX_ACTIVE +
+        ' 条 · 速度 ' + Number(state.dmSpeed).toFixed(1) + '×</p>';
     var body =
-      '<p class="cf-sub">已核验身份发送的弹幕会署名（姓名 + 学号）并计入课堂活跃度，仅本班教师可见统计；未核验身份仅在本机显示。可自选高对比文字颜色与 emoji。</p>' +
+      '<p class="cf-sub">已核验身份发送的弹幕会署名（姓名 + 学号）并记录；<b>只有同一内容达到全班至少 15% 同学发送，才计入弹幕活跃度</b>，统计仅本班教师可见；未核验身份仅在本机显示。可自选高对比文字颜色与 emoji。</p>' +
+      speedBlock +
       '<div class="cf-dm-pick"><span>弹幕颜色</span><div class="cf-dm-color" id="cfDmColor">' + swatches + '</div></div>' +
       '<label class="cf-field"><span>弹幕内容</span><input id="cfDanmakuText" type="text" maxlength="80" placeholder="例如：这道题我选 B，对吗？💡"></label>' +
       '<div class="cf-dm-pick"><span>常用 emoji</span><div class="cf-dm-emoji" id="cfDmEmoji">' + emojis + '</div></div>';
@@ -1261,11 +1540,25 @@
     }
     var mb = state.modal && state.modal.querySelector(".cf-modal-body");
     if(mb){
+      var speed = byId("cfDmSpeed");
+      if(speed && speed.addEventListener){
+        speed.addEventListener("input", function(){ setDanmakuSpeed(speed.value); });
+      }
+      var burst = byId("cfDmBurst");
+      if(burst && burst.addEventListener){
+        burst.addEventListener("click", function(){
+          var n = burstDanmaku(500, "并发弹幕");
+          toast("已同时投放 " + n + " 条弹幕（上限 " + DM_MAX_ACTIVE + " 条同时飞行）");
+          dmUpdateStatsUi();
+        });
+      }
       mb.addEventListener("click", function(e){
         var t = e && e.target;
         if(!t || !t.getAttribute) return;
         var c = t.getAttribute("data-dm-color");
         if(c){ setDanmakuColor(c); return; }
+        var spd = t.getAttribute("data-dm-speed");
+        if(spd){ setDanmakuSpeed(spd); return; }
         var em = t.getAttribute("data-dm-emoji");
         if(em && f){
           f.value = (f.value + em).slice(0, 80);
@@ -1316,7 +1609,12 @@
     getLiveState: function(){ return state.live; },
     setDanmakuColor: setDanmakuColor,
     getDanmakuColor: function(){ return state.dmColor; },
-    shootDanmaku: function(text, color){ shoot(text, color); },
+    setDanmakuSpeed: setDanmakuSpeed,
+    getDanmakuSpeed: getDanmakuSpeed,
+    getDanmakuStats: dmStats,
+    burstDanmaku: burstDanmaku,
+    clearDanmaku: clearDanmaku,
+    shootDanmaku: function(text, color){ return shoot(text, color); },
     openDanmaku: function(){
       if(!state.danmakuOn){
         var btn = null;
