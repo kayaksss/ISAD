@@ -210,12 +210,26 @@ function loginTeacher(){
   setField("isdName", "演示教师"); setField("isdSid", "T0001"); setField("isdCode", "isad-teacher-2026");
   return C.submitIdentity();
 }
-function loginStudent(code){
+/* v2.0：一台设备只绑定一个学生账号。helper 在本机已绑定其他账号时，
+   走真实流程：学生填写原因提交更换申请 → 教师同意 → 再用新账号登录。 */
+function submitStudent(name, sid, code){
   C._state().identity = null;
   C.pickRole("student");
-  setField("isdName", "张三"); setField("isdSid", "2503408001"); setField("isdClassCode", code || "ISAD-2026");
+  setField("isdName", name); setField("isdSid", sid); setField("isdClassCode", code || "ISAD-2026");
+  if(C.submitIdentity()) return true;
+  var err = document.getElementById("isdAuthError").textContent || "";
+  if(err.indexOf("已绑定") < 0 || String(code || "ISAD-2026") !== "ISAD-2026") return false;
+  setField("isdDeviceReason", "自动化测试：原账号为同学误用，现换回本人账号");
+  var req = C.requestDeviceChange();
+  if(!req) return false;
+  if(!loginTeacher()) return false;
+  if(!C.approveDeviceChange(req.id)) return false;
+  C._state().identity = null;
+  C.pickRole("student");
+  setField("isdName", name); setField("isdSid", sid); setField("isdClassCode", code || "ISAD-2026");
   return C.submitIdentity();
 }
+function loginStudent(code){ return submitStudent("张三", "2503408001", code); }
 assert("三个教材专题页已内联进统一壳", !!(global.ISAD_PAGES &&
   ["lab","packs","redesign"].every(function(k){ return global.ISAD_PAGES[k] && global.ISAD_PAGES[k].length > 300; })));
 assert("壳内切换到实验环境专题页", (function(){
@@ -336,12 +350,7 @@ assert("入仓补丁包含课堂签到记录且不含明文动态密码", (funct
 })());
 
 /* ===== v1.8 新增：教师导入名单为唯一准入依据 / 动态密码 + 同位置核验签到 ===== */
-function loginNamed(name, sid, code){
-  C._state().identity = null;
-  C.pickRole("student");
-  setField("isdName", name); setField("isdSid", sid); setField("isdClassCode", code || "ISAD-2026");
-  return C.submitIdentity();
-}
+function loginNamed(name, sid, code){ return submitStudent(name, sid, code || "ISAD-2026"); }
 assert("教师导入的名单覆盖本班成员，并标记为唯一准入依据", (function(){
   if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
   var st = C._state();
@@ -484,15 +493,15 @@ assert("教师上课仅已签到学生收到提醒，下课自动归档考勤与
   if(!loginStudent("ISAD-2026")) return false;
   if(!L.maybeShowLessonModal() || document.getElementById("isdLessonModal").hidden !== false) return false;
   /* 未签到的李四不应收到上课提醒 */
-  C._state().identity = null; C.pickRole("student");
-  setField("isdName", "李四"); setField("isdSid", "2503408002"); setField("isdClassCode", "ISAD-2026");
-  if(!C.submitIdentity()) return false;
+  if(!loginNamed("李四", "2503408002", "ISAD-2026")) return false;
   if(L.maybeShowLessonModal() !== false) return false;
+  /* 李四发一条与张三完全相同的弹幕：同内容 2 人（全班 4 人 × 15% → 至少 2 人）达成共识，才计入活跃度 */
+  if(!L.sendDanmaku("需求规格说明书我明白了💡", "#2F4F58")) return false;
   if(!loginTeacher()) return false;
   if(!L.endLesson()) return false;
   var arc = C._state().sessions[0];
   return !!(arc && arc.考勤明细.length > 0 && arc.活跃度明细.length > 0 &&
-    arc.汇总.danmaku >= 1 && arc.汇总.hands >= 1);
+    arc.汇总.danmaku >= 2 && arc.汇总.hands >= 1 && arc.汇总.signin >= 1);
 })());
 assert("入仓补丁包含署名弹幕、随堂作答与每节课归档", (function(){
   var p = C.buildPatch();
@@ -533,6 +542,184 @@ assert("作答超时后自动截止且拒绝提交", (function(){
   C._state().liveTask.deadline = Date.now() - 5000;
   L.openTaskModal();
   return C._state().liveTask.status === "expired" && L.submitTaskChoice(0) === false;
+})());
+
+/* ===== v2.0 新增：弹幕速度与 500 并发 / 共识活跃度 / 设备绑定 / 签到窗口 / 补签 / 签退 / 出勤总览 ===== */
+var CF = global.ClassFlow;
+assert("弹幕速度可调（0.5×–3.0×）并持久化记忆", (function(){
+  CF.openDanmaku();
+  var s1 = CF.setDanmakuSpeed(2.4) && CF.getDanmakuSpeed() === 2.4 &&
+    localStorage.getItem("isad_classflow_dm_speed_v1") === "2.4";
+  var s2 = CF.setDanmakuSpeed(99) && CF.getDanmakuSpeed() === 3;
+  var s3 = CF.setDanmakuSpeed(0.1) && CF.getDanmakuSpeed() === 0.5;
+  CF.setDanmakuSpeed(1.8);
+  return s1 && s2 && s3 &&
+    document.getElementById("cfDmSpeedText").textContent.indexOf("1.8×") === 0;
+})());
+assert("弹幕支持同一时间快速飞过 500 条（上限 500 并发 + 超量排队/限流）", (function(){
+  CF.clearDanmaku();
+  var pushed = CF.burstDanmaku(500, "压测弹幕");
+  var st = CF.getDanmakuStats();
+  var pushed2 = CF.burstDanmaku(20, "超量弹幕");
+  var st2 = CF.getDanmakuStats();
+  var okBurst = pushed === 500 && st.maxActive === 500 && st.active <= 500 &&
+    (st.mode === "dom" ? (st.peak === 500 && st.active === 500 && st2.dropped === 20 && pushed2 === 0)
+                       : (st.queued === 500 && st2.queued >= 520 && pushed2 === 20));
+  CF.clearDanmaku();
+  return okBurst;
+})());
+assert("弹幕活跃度只计“同内容达全班 15% 同学发送”的共识弹幕，未达共识不计分", (function(){
+  if(!loginNamed("张三", "2503408001", "ISAD-2026")) return false;
+  L.sendDanmaku("这是一条只有我一个人发的弹幕", "#2F4F58");
+  if(!loginNamed("李四", "2503408002", "ISAD-2026")) return false;
+  L.sendDanmaku("RAG 先检索再生成", "#2F4F58");
+  if(!loginNamed("周敏", "2503408011", "ISAD-2026")) return false;
+  L.sendDanmaku("RAG 先检索再生成", "#2F4F58");
+  var cons = L.dmConsensus(null);
+  var g1 = cons.groups[L.dmNorm("这是一条只有我一个人发的弹幕")];
+  var g2 = cons.groups[L.dmNorm("RAG 先检索再生成")];
+  var aZhang = L.activityOf("2503408001", null);
+  var aLi = L.activityOf("2503408002", null);
+  if(!loginTeacher()) return false;
+  L.renderActivity(); L.renderDanmakuLog();
+  var act = document.getElementById("isdActivityBody").innerHTML;
+  var log = document.getElementById("isdDmBody").innerHTML;
+  return cons.threshold === 2 && cons.classSize === 4 && (g1 && g1.ok === false) &&
+    (g2 && g2.ok === true && g2.count === 2) && aZhang.danmakuInvalid >= 1 && aZhang.danmaku >= 1 &&
+    aLi.danmaku >= 1 && act.indexOf("15%") > -1 && act.indexOf("共识") > -1 &&
+    log.indexOf("未达共识") > -1 && log.indexOf("计入活跃度") > -1;
+})());
+assert("一台设备只能绑定一个学生账号：拦截其他账号并可填写原因申请换绑", (function(){
+  var st = C._state();
+  if(!loginNamed("张三", "2503408001", "ISAD-2026")) return false;
+  var bind = C.deviceBinding();
+  if(!bind || bind.sid !== "2503408001") return false;
+  st.identity = null; C.pickRole("student");
+  setField("isdName", "周敏"); setField("isdSid", "2503408011"); setField("isdClassCode", "ISAD-2026");
+  var blocked = C.submitIdentity() === false;
+  var err = document.getElementById("isdAuthError").textContent;
+  /* 未填原因不能提交申请 */
+  setField("isdDeviceReason", "");
+  var noReason = C.requestDeviceChange() === null;
+  var pending0 = C.pendingDeviceRequests().filter(function(r){ return r.deviceId === C.deviceId(); }).length;
+  /* 填写原因后提交申请；教师未同意前仍被拦截、绑定不变 */
+  setField("isdDeviceReason", "原账号是同学误登，现换回本人账号");
+  var req = C.requestDeviceChange();
+  if(!req || req.status !== "pending" || req.reason.indexOf("同学误登") < 0) return false;
+  st.identity = null; C.pickRole("student");
+  setField("isdName", "周敏"); setField("isdSid", "2503408011"); setField("isdClassCode", "ISAD-2026");
+  var stillBlocked = C.submitIdentity() === false;
+  var stillSame = C.deviceBinding().sid === "2503408001";
+  /* 未以教师身份不能审批 */
+  st.identity = null;
+  var studentCannot = C.approveDeviceChange(req.id) === false;
+  if(!loginTeacher()) return false;
+  C.openPanel("isdClassPanel");
+  var panelShows = document.getElementById("isdClassBody").innerHTML.indexOf("设备绑定与更换申请") > -1;
+  var approved = C.approveDeviceChange(req.id);
+  return blocked && err.indexOf("已绑定") > -1 && noReason && pending0 === 0 &&
+    stillBlocked && stillSame && studentCannot && panelShows && approved &&
+    C.deviceBinding().sid === "2503408011";
+})());
+assert("教师拒绝设备更换申请后原绑定保持不变", (function(){
+  var st = C._state();
+  st.identity = null; C.pickRole("student");
+  setField("isdName", "孙七"); setField("isdSid", "2503408005"); setField("isdClassCode", "ISAD-2026");
+  if(C.submitIdentity() !== false) return false;
+  setField("isdDeviceReason", "测试：想换成孙七账号");
+  var req = C.requestDeviceChange();
+  if(!req) return false;
+  if(!loginTeacher()) return false;
+  var rejected = C.rejectDeviceChange(req.id);
+  var rec = C._state().deviceRequests.filter(function(r){ return r.id === req.id; })[0];
+  return rejected && rec && rec.status === "rejected" && C.deviceBinding().sid === "2503408011" &&
+    C.pendingDeviceRequests().length === 0;
+})());
+assert("签到窗口默认 10 分钟、教师可自设，超时后拒绝签到并提示线下找老师补签", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  setField("isdSignDuration", "3");
+  if(!C.publishSignin()) return false;
+  var t = C._state().signin["ISAD-2026"];
+  var okSet = t.durationMin === 3 && (t.expiresAt - t.issuedAtMs) === 180000;
+  setField("isdSignDuration", "10");
+  if(!C.publishSignin()) return false;
+  t = C._state().signin["ISAD-2026"];
+  var okDefault = t.durationMin === 10 && (t.expiresAt - t.issuedAtMs) === 600000;
+  var body = document.getElementById("isdClassBody").innerHTML;
+  /* 清理孙七的旧签到记录，模拟“这次没签上” */
+  delete C._state().signin["ISAD-2026"].records["2503408005"];
+  C._save();
+  if(!loginNamed("孙七", "2503408005", "ISAD-2026")) return false;
+  if(!C.openSigninModal()) return false;
+  var winTxt = document.getElementById("isdSignWindow").textContent;
+  C._state().signin["ISAD-2026"].expiresAt = Date.now() - 1000;   /* 模拟窗口已过 */
+  setField("isdSignInput", C._state().signin["ISAD-2026"].code);
+  var res = C.submitSignin();
+  var rec = C._state().signin["ISAD-2026"].records["2503408005"];
+  var toastTxt = document.getElementById("isdToast").textContent;
+  return okSet && okDefault && body.indexOf("签到窗口") > -1 && winTxt.indexOf("10 分钟") > -1 &&
+    res === false && !rec && toastTxt.indexOf("签到窗口已关闭") > -1 &&
+    document.getElementById("isdSignModal").hidden === true;
+})());
+assert("未签上的同学由教师线下补签修改出勤，并计入出勤总览", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var before = C.attendanceSummary(C._state().classes["ISAD-2026"]);
+  var ok = C.manualSignin("2503408005");
+  var rec = C._state().signin["ISAD-2026"].records["2503408005"];
+  var after = C.attendanceSummary(C._state().classes["ISAD-2026"]);
+  var body = document.getElementById("isdClassBody").innerHTML;
+  return ok && rec && rec.manual === true && rec.method === "教师线下补签" &&
+    after.manual === before.manual + 1 && after.signed === before.signed + 1 &&
+    body.indexOf("出勤总览") > -1 && body.indexOf("（补签 " + after.manual + "）") > -1;
+})());
+assert("签退只做同位置核验、不需要动态密码，签退时长可自由设置", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  setField("isdOutDuration", "7"); setField("isdOutRadius", "80");
+  if(!C.publishSignout()) return false;
+  var o = C._state().signout["ISAD-2026"];
+  var okSet = !!(o && o.active && o.durationMin === 7 && (o.expiresAt - o.startAtMs) === 420000 &&
+    o.anchor && o.method.indexOf("免密码") > -1);
+  if(!okSet) return false;
+  if(!loginNamed("张三", "2503408001", "ISAD-2026")) return false;
+  var anc = C._state().signout["ISAD-2026"].anchor;
+  GEO.lat = anc.lat + 0.015; GEO.lng = anc.lng;   /* 远离教室约 1.7 公里 */
+  var far = C.submitSignout();
+  var recFar = C._state().signout["ISAD-2026"].records["2503408001"];
+  GEO.lat = anc.lat + 0.0001;                     /* 回到教室约 11 米，仅点击签退即可 */
+  var near = C.submitSignout();
+  var rec = C._state().signout["ISAD-2026"].records["2503408001"];
+  return far === false && !recFar && near === true && !!rec && rec.locOk === true &&
+    rec.method === "同位置签退（免密码）" && rec.distance >= 8 && rec.distance <= 20 &&
+    document.getElementById("isdClassBody").innerHTML.indexOf("签退成功") > -1;
+})());
+assert("教师端一屏出勤总览实时统计签到/补签/签退/完整出勤/请假", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var sum = C.attendanceSummary(C._state().classes["ISAD-2026"]);
+  var body = document.getElementById("isdClassBody").innerHTML;
+  return sum.total === 4 && sum.manual >= 1 && sum.signedOut >= 1 && sum.full >= 1 &&
+    sum.leave >= 1 && sum.signoutPublished === true &&
+    body.indexOf("出勤总览") > -1 && body.indexOf("完整出勤") > -1 &&
+    body.indexOf("教师线下补签") > -1 && body.indexOf("已签退") > -1 &&
+    body.indexOf("未签退") > -1 && body.indexOf("设备绑定与更换申请") > -1;
+})());
+assert("教师结束签退后窗口关闭，但后台出勤统计完整保留", (function(){
+  if(!loginTeacher()) return false;
+  if(!C.closeSignout()) return false;
+  var o = C._state().signout["ISAD-2026"];
+  var sum = C.attendanceSummary(C._state().classes["ISAD-2026"]);
+  return o.active === false && sum.signedOut >= 1 && sum.manual >= 1 && sum.full >= 1;
+})());
+assert("入仓补丁包含签退、出勤总览、设备绑定与更换申请、弹幕共识口径", (function(){
+  if(!loginTeacher()) return false;
+  var p = C.buildPatch();
+  var signoutOk = p.课堂签退.length > 0 && p.课堂签退[0].签退记录["2503408001"] &&
+    p.课堂签退[0].核验方式.indexOf("同位置核验") > -1 && p.课堂签退[0].核验方式.indexOf("免动态密码") > -1 &&
+    p.课堂签退[0].窗口分钟 === 7;
+  var att = p.出勤总览 && p.出勤总览["已签退"] >= 1 && p.出勤总览["线下补签"] >= 1;
+  var dev = p.设备绑定.length >= 1 && p.设备更换申请.length >= 2;
+  var fields = JSON.stringify(p.字段口径);
+  return !!(signoutOk && att && dev && fields.indexOf("签退") > -1 &&
+    fields.indexOf("设备绑定") > -1 && fields.indexOf("15%") > -1);
 })());
 
 /* 验证 mock 云端数据库链路 */
