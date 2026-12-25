@@ -455,4 +455,51 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
 .isd-task-countdown b{font-size:24px;font-family:ui-monospace,Consolas,monospace;letter-spacing:2px;color:#8B5E3C}
 .isd-count-line{margin-top:8px;font-size:13px;color:#6E6A63}
 .isd-count-line b{color:#8B5E3C;font-size:15px}
-@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner{display:none!important}}
+/* ===== v2.0：设备绑定 / 签到窗口 / 签退 / 出勤总览 ===== */
+.isd-device-req{margin-top:14px;padding:12px 14px;border-radius:14px;background:#F6F1E7;border:1px solid #DDD2BE}
+.isd-device-req[hidden]{display:none!important}
+.isd-device-req b{display:block;font-size:15px;color:#6A5427;margin-bottom:4px}
+.isd-device-req p{margin:4px 0 8px;font-size:13.5px;line-height:1.65;color:#5E5443}
+.isd-device-req textarea{width:100%;min-height:70px;border:1px solid #D8CDB8;border-radius:10px;padding:9px 11px;
+  font:inherit;font-size:14px;background:#fff;color:#3F4A4E;resize:vertical}
+.isd-device-req-state{margin:6px 0 0;font-size:13px;color:#8A5A2B;font-weight:700}
+.isd-device-req-state:empty{display:none}
+.isd-device-box{margin:14px 0;padding:12px 14px;border-radius:14px;background:rgba(110,135,142,.08);border:1px solid rgba(110,135,142,.28)}
+.isd-device-box>b{display:block;font-size:15px;color:#3F5B60;margin-bottom:6px}
+.isd-device-req-row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;
+  padding:10px 12px;border-radius:11px;background:#FCFAF7;border:1px solid #E0DAD0;margin-top:8px;font-size:14px}
+.isd-device-req-row small{display:block;font-size:12px;color:#87827A;margin-top:2px}
+.isd-device-req-row .isd-reason{margin:5px 0 0;color:#8B3A2B;font-size:13.5px;font-weight:700}
+.isd-device-req-row .acts{display:flex;gap:6px;flex-wrap:wrap}
+.isd-device-req-row button{border:0;border-radius:9px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;
+  background:#6E878E;color:#fff;cursor:pointer}
+.isd-device-req-row button.ghost{background:rgba(110,135,142,.16);color:#5A7578}
+.isd-bind-list{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.isd-bind-list small{font-size:12px;color:#7A756D}
+.isd-bind-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#F1EEE8;border:1px solid #E0DAD0;color:#5A7578}
+.isd-att-overview{margin:14px 0;padding:14px 16px;border-radius:16px;background:linear-gradient(160deg,#F7F4EC,#EEF4F1);
+  border:1px solid #D9DDD3}
+.isd-att-overview>b{display:block;font-size:17px;color:#2F4F58;letter-spacing:.5px}
+.isd-att-overview .isd-stat-row{margin:10px 0 8px}
+.isd-att-overview .isd-stat-row span{background:rgba(255,255,255,.75)}
+.isd-att-table td{font-size:13px;line-height:1.5}
+.isd-att-table td small{display:block;font-size:11.5px;color:#87827A}
+.isd-att-row .signfix{border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:800;
+  background:#BFA570;color:#fff;cursor:pointer}
+.isd-att-row .signfix:hover{filter:brightness(1.06)}
+.isd-sign-window{margin:0 0 12px;padding:9px 13px;border-radius:11px;background:rgba(191,165,112,.16);
+  border:1px solid rgba(191,165,112,.42);color:#6A5427;font-size:14px;font-weight:700}
+.isd-sign-window b{font-family:ui-monospace,Consolas,monospace;font-size:20px;letter-spacing:1px;color:#8B3A3C}
+.isd-signout-banner{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9600;
+  display:flex;align-items:center;gap:14px;max-width:min(720px,calc(100vw - 32px));
+  padding:12px 18px;border-radius:999px;background:#3F5B60;color:#F6F2EA;
+  box-shadow:0 16px 40px rgba(40,50,52,.32);font-size:15px;font-weight:700;line-height:1.4}
+.isd-signout-banner[hidden]{display:none!important}
+.isd-signout-banner b{font-family:ui-monospace,Consolas,monospace;color:#F2D9A6}
+.isd-signout-banner button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 18px;font:inherit;font-size:14px;
+  font-weight:800;background:#F2D9A6;color:#3F4A4E;cursor:pointer}
+.isd-signout-banner button:hover{filter:brightness(1.04)}
+.isd-dm-row .tag{flex:0 0 auto;font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.isd-dm-row .tag.ok{background:rgba(126,154,128,.2);color:#46684A}
+.isd-dm-row .tag.muted{background:rgba(110,135,142,.14);color:#6E878E}
+@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner,.isd-signout-banner{display:none!important}}
