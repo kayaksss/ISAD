@@ -21,13 +21,20 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
   display:flex;align-items:center;justify-content:space-between;font-size:13px;font-weight:700;color:#3F5B60}
 .pane-head small{font-weight:400;color:#7A756D;font-size:12px}
 .pane iframe{flex:1;width:100%;border:0;background:#fff}
+.pending-bar{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:8px 18px;background:#FBF1E2;
+  border-bottom:1px solid #E3C99F;font-size:13px;color:#6A5427}
+.pending-bar[hidden]{display:none!important}
+.pending-bar b{color:#8B3A2C}
+.pending-bar button{border:0;border-radius:8px;padding:6px 12px;font:inherit;font-size:12.5px;font-weight:800;cursor:pointer}
+.pending-bar button.ok{background:#6E878E;color:#fff}
+.pending-bar button.no{background:rgba(110,135,142,.16);color:#5A7578}
 @media (max-width:960px){.stage{grid-template-columns:1fr;height:auto}.pane{height:78vh}}
 </style>
 </head>
 <body>
 <div class="top">
   <h1>CLASSFLOW · 双端同屏联调台</h1>
-  <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地课堂数据：发布签到 / 上课 / 发题会即时推给学生端；弹幕 / 举手 / 作答会即时汇总到教师端。课堂活跃度仅教师可见。教师导入课程名单后，学生学号+姓名须与名单一致才能进班；签到 = 动态密码 + 同位置核验（本机联调即同位置，首次请在浏览器允许定位）。</span>
+  <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地数据：签到（10 分钟窗口 / 可自设 / 动态密码 + 同位置核验）、签退（仅同位置、免密码）、上课、发题即时联动；教师端「我的班级」可直接查看出勤总览。弹幕支持 0.5×–3× 调速与 500 条并发，活跃度只计“同一内容达全班 15% 同学发送”的弹幕。一台设备只绑定一个学生账号：切换学生须先提交更换原因，由顶部审批条（教师同意）后生效。</span>
   <label style="font-size:13px;color:#5A7578">学生端身份：
     <select id="seatSelect" onchange="switchStudent()">
       <option value="2503408007">2503408007 · 王小予</option>
@@ -41,6 +48,7 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
   </label>
   <button type="button" class="primary" onclick="resetBoth()">重置双端演示数据</button>
 </div>
+<div class="pending-bar" id="pendingBar" hidden></div>
 <div class="stage">
   <div class="pane">
     <div class="pane-head"><span>教师端 · T0001 / 演示教师</span><small>活跃度、弹幕署名、发题、上课下课</small></div>
@@ -53,10 +61,60 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
 </div>
 <script>
 function studentUrl(sid){ return "ClassFlow-交互演示.html?cfSeat=student&cfSid=" + sid + "&_t=" + Date.now(); }
+function escHtml(s){
+  return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")
+    .replace(/"/g,"&quot;").replace(/'/g,"&#39;");
+}
+function readShared(){ try{ return JSON.parse(localStorage.getItem("isad_classroom_shared_v16") || "{}") || {}; }catch(e){ return {}; } }
+function currentBinding(){
+  var d = localStorage.getItem("isad_device_id_v20") || "";
+  var sh = readShared();
+  return d && sh.deviceBindings ? (sh.deviceBindings[d] || null) : null;
+}
+function teacherApi(){
+  try{ return document.getElementById("fTeacher").contentWindow.ISADClassroom || null; }catch(e){ return null; }
+}
+function renderPendingBar(){
+  var bar = document.getElementById("pendingBar");
+  if(!bar) return;
+  var reqs = (readShared().deviceRequests || []).filter(function(r){ return r && r.status === "pending"; });
+  if(!reqs.length){ bar.hidden = true; bar.innerHTML = ""; return; }
+  bar.hidden = false;
+  bar.innerHTML = reqs.map(function(r){
+    return '<span>设备更换申请：<b>' + escHtml(r.toName) + '（' + escHtml(r.toSid) + '）</b> 申请更换本设备绑定账号（原绑定 ' +
+      escHtml(r.fromName) + '，' + escHtml(r.fromSid) + '）· 原因：' + escHtml(r.reason) + '</span>' +
+      '<button type="button" class="ok" onclick="decideReq('' + escHtml(r.id) + '',true)">教师同意</button>' +
+      '<button type="button" class="no" onclick="decideReq('' + escHtml(r.id) + '',false)">拒绝</button>';
+  }).join("");
+}
+function decideReq(id, ok){
+  var api = teacherApi();
+  if(!api) return;
+  var res = ok ? api.approveDeviceChange(id) : api.rejectDeviceChange(id);
+  renderPendingBar();
+  if(ok && res){
+    setTimeout(function(){
+      document.getElementById("fStudent").src = studentUrl(document.getElementById("seatSelect").value);
+    }, 200);
+  } else if(!ok && res){
+    /* 拒绝后把下拉框恢复为原绑定账号，学生端保持原账号在线 */
+    var b = currentBinding();
+    if(b){ document.getElementById("seatSelect").value = b.sid; }
+  }
+}
 function switchStudent(){
   var sel = document.getElementById("seatSelect");
   var sid = sel.value, name = sel.options[sel.selectedIndex].text.split("·")[1].trim();
   document.getElementById("stuLabel").textContent = "学生端 · " + sid + " / " + name;
+  var bind = currentBinding();
+  if(bind && String(bind.sid) !== String(sid)){
+    /* 一台设备只能绑定一个学生账号：提交更换申请（写明原因），等顶部审批条由教师同意后才切换 */
+    var api = teacherApi();
+    var req = api && api.requestDeviceChangeFor(sid, name, "ISAD-2026", "双端联调台切换学生端账号");
+    if(!req){ alert("更换申请提交失败：请确认该学生已在班级名单中"); sel.value = bind.sid; return; }
+    renderPendingBar();
+    return;
+  }
   document.getElementById("fStudent").src = studentUrl(sid);
 }
 function clearSeatBuckets(storage){
@@ -84,7 +142,10 @@ function resetBoth(){
   var sid = document.getElementById("seatSelect").value;
   document.getElementById("fTeacher").src = "ClassFlow-交互演示.html?cfSeat=teacher&_t=" + Date.now();
   document.getElementById("fStudent").src = studentUrl(sid);
+  renderPendingBar();
 }
+renderPendingBar();
+setInterval(renderPendingBar, 1500);
 </script>
 </body>
 </html>
