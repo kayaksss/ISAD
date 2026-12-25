@@ -5,11 +5,14 @@
 > 主题：面向真实课堂的 ClassFlow 系统优化与完善
 
 > ## 🎮 在线演示（点开即网页，无需下载）
-> **[👉 点击打开 ClassFlow 交互演示页](https://kayaksss.github.io/ISAD/isad-classflow-2026/05-%E5%AE%9E%E6%96%BD%E6%88%90%E6%9E%9C/ClassFlow-%E4%BA%A4%E4%BA%92%E6%BC%94%E7%A4%BA.html)**
+> 本仓库：**https://github.com/kayaksss/isad-classflow-2026-final**
 >
-> **[👉 点击打开教师 / 学生双端同屏联调台](https://kayaksss.github.io/ISAD/isad-classflow-2026/05-%E5%AE%9E%E6%96%BD%E6%88%90%E6%9E%9C/ClassFlow-%E5%8F%8C%E7%AB%AF%E8%81%94%E8%B0%83%E5%8F%B0.html)**（左教师端、右学生端，可切换学生身份，验证签到 / 上课 / 发题 / 弹幕联动）
+> **[👉 点击打开 ClassFlow 交互演示页](https://kayaksss.github.io/isad-classflow-2026-final/05-%E5%AE%9E%E6%96%BD%E6%88%90%E6%9E%9C/ClassFlow-%E4%BA%A4%E4%BA%92%E6%BC%94%E7%A4%BA.html)**
+>
+> **[👉 点击打开教师 / 学生双端同屏联调台](https://kayaksss.github.io/isad-classflow-2026-final/05-%E5%AE%9E%E6%96%BD%E6%88%90%E6%9E%9C/ClassFlow-%E5%8F%8C%E7%AB%AF%E8%81%94%E8%B0%83%E5%8F%B0.html)**（左教师端、右学生端，可切换学生身份，验证签到 / 上课 / 发题 / 弹幕联动）
 >
 > GitHub 网页里的 `.html` 只显示源代码；请通过上面的 **GitHub Pages 链接** 访问，浏览器会直接渲染成可交互网页。该链接在本仓库开启 Pages 后长期有效。
+> 课程总仓库 `kayaksss/ISAD` 下的 `isad-classflow-2026/` 目录保留同一份镜像，旧链接同样可用。
 
 ## 一、本项目做了什么
 
