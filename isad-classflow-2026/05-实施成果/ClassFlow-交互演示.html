@@ -970,15 +970,25 @@ body{font-size:18px!important;line-height:1.9}
   width:28px;height:28px;border-radius:50%;cursor:pointer;font-family:inherit}
 .isd-font button.on{background:#fff;color:#5A7578}
 
-/* ---------- 左下学习工具坞 ---------- */
-.isd-dock{position:fixed;left:18px;bottom:86px;z-index:9350;display:flex;flex-direction:column;
+/* ---------- 左下学习工具坞 ----------
+   条目一律排在按钮上方并限制高度、内部滚动：教师端条目最多 18 条（约 840px），
+   若不限高会向上顶出视口，把「学习工具」按钮自己挤出屏幕，表现为“菜单被上面遮住且关不掉”。 */
+.isd-dock{position:fixed;left:18px;bottom:86px;z-index:9950;display:flex;flex-direction:column;
   align-items:flex-start;gap:8px;font-family:inherit}
-.isd-dock-main{border:0;border-radius:999px;padding:12px 18px;background:linear-gradient(135deg,#8FAFA6,#C9968F);
+/* 说明：层级 9950 高于快捷栏 9400，菜单展开时可盖住快捷栏（否则菜单顶部几条会被快捷栏挡住点不到）；仍低于面板 9989 与身份遮罩 9990 */
+.isd-dock-main{flex:none;border:0;border-radius:999px;padding:12px 18px;background:linear-gradient(135deg,#8FAFA6,#C9968F);
   color:#fff;font:inherit;font-size:16px;font-weight:700;cursor:pointer;box-shadow:0 12px 28px rgba(80,76,68,.24);
   transition:transform .18s,box-shadow .18s}
 .isd-dock-main:hover{transform:translateY(-2px);box-shadow:0 16px 32px rgba(80,76,68,.3)}
-.isd-dock-items{display:flex;flex-direction:column;gap:6px;background:var(--card,#FCFAF7);
-  border:1px solid var(--line,#E0DAD0);border-radius:18px;padding:8px;box-shadow:0 12px 30px rgba(74,70,62,.18)}
+.isd-dock-main[aria-expanded="true"]{background:linear-gradient(135deg,#7B9C94,#B9867F)}
+.isd-dock-items{order:-1;display:flex;flex-direction:column;gap:6px;background:var(--card,#FCFAF7);
+  border:1px solid var(--line,#E0DAD0);border-radius:18px;padding:8px;box-shadow:0 12px 30px rgba(74,70,62,.18);
+  max-height:calc(100vh - 176px);overflow-y:auto;overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;scrollbar-width:thin;scrollbar-color:rgba(110,135,142,.42) transparent}
+.isd-dock-items::-webkit-scrollbar{width:8px}
+.isd-dock-items::-webkit-scrollbar-thumb{background:rgba(110,135,142,.38);border-radius:999px}
+.isd-dock-items>div{display:flex;flex-direction:column;gap:6px;flex:none}
+.isd-dock-items>div[hidden]{display:none!important}
 .isd-dock-items[hidden]{display:none!important}
 .isd-dock-btn{display:flex;align-items:center;gap:9px;border:0;background:transparent;border-radius:12px;
   padding:9px 13px;min-width:132px;text-align:left;font:inherit;font-size:14.5px;font-weight:600;
@@ -4991,6 +5001,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     } else if(STUDENT_PANELS[id] && !TEACHER_PANELS[id] && role() !== "student"){
       toast("该面板仅学生身份可见", "warn"); return false;
     }
+    closeDock();
     closePanels();
     var p = el(id);
     if(p) hidden(p, false);
@@ -5011,7 +5022,18 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   }
   function toggleDock(){
     var box = el("isdDockItems");
-    if(box) hidden(box, !box.hidden);
+    if(!box) return;
+    var open = !!box.hidden;
+    hidden(box, !open);
+    var label = el("isdDockLabel");
+    if(label && label.setAttribute) label.setAttribute("aria-expanded", open ? "true" : "false");
+    if(open && box.scrollTop) box.scrollTop = 0;
+  }
+  /* 收起工具坞菜单：选完条目 / 点菜单外 / 按 Esc / 打开面板时都会调用，避免长菜单顶出屏幕后关不掉 */
+  function closeDock(){
+    hidden(el("isdDockItems"), true);
+    var label = el("isdDockLabel");
+    if(label && label.setAttribute) label.setAttribute("aria-expanded", "false");
   }
   function setFont(scale){
     var root = document.documentElement || {};
@@ -6767,7 +6789,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
 
   var DOCK_HTML =
     '<div class="isd-dock" id="isdDock">' +
-      '<button type="button" class="isd-dock-main" id="isdDockLabel" onclick="ISADClassroom.toggleDock()">学习工具</button>' +
+      '<button type="button" class="isd-dock-main" id="isdDockLabel" aria-expanded="false" onclick="ISADClassroom.toggleDock()">学习工具</button>' +
       '<div class="isd-dock-items" id="isdDockItems" hidden>' +
         '<div>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdMapPanel\')"><i>图</i>学习地图 / 目录</button>' +
@@ -6972,8 +6994,22 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         var k = ev && ev.key;
         if(k !== "Escape" && k !== "Esc") return;
         ["isdTaskModal","isdLessonModal","isdNoticeModal"].forEach(function(id){ hidden(el(id), true); });
+        closeDock();
         closePanels();
       });
+    }
+    /* 工具坞菜单：点菜单里的条目后自动收起；点菜单外任意处也收起（否则长菜单会把按钮顶出屏幕） */
+    if(document.addEventListener && !window.__isdDockBound){
+      window.__isdDockBound = true;
+      document.addEventListener("click", function(ev){
+        var box = el("isdDockItems");
+        if(!box || box.hidden) return;
+        var t = ev && ev.target;
+        var dock = el("isdDock");
+        var inDock = !!(t && dock && t.closest && t.closest("#isdDock") && dock.contains(t));
+        if(!inDock){ closeDock(); return; }
+        if(t.closest(".isd-dock-btn")) closeDock();
+      }, true);
     }
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
     if(window.ISADLive) window.ISADLive.init();
@@ -6982,7 +7018,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
 
   window.ISADClassroom = {
     pickRole:pickRole, submitIdentity:submitIdentity, switchRole:switchRole, showAuth:showAuth,
-    setFont:setFont, toggleDock:toggleDock, openPanel:openPanel, closePanels:closePanels,
+    setFont:setFont, toggleDock:toggleDock, closeDock:closeDock, openPanel:openPanel, closePanels:closePanels,
     askAI:askAI, searchKnowledge:searchKnowledge, renderAI:renderAI, renderMap:renderMap,
     answerQuiz:answerQuiz, nextQuiz:nextQuiz, setQuizSource:setQuizSource,
     ensureAIBank:ensureAIBank, parseBankText:parseBankText, quizBank:quizBank,
