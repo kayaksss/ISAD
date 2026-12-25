@@ -1,0 +1,27 @@
+PASS | 教师座位入座并重置演示数据 | teacher
+PASS | 弹幕引擎在真实 Chrome 中运行于 Canvas 模式 | {"mode":"canvas","on":true,"canvas":true,"max":500}
+PASS | 弹幕速度可调（0.5×–3.0×，含滑杆/读数/持久化） | {"a":true,"hi":3,"txt":"3.0×（极速）","ls":"3","lo":0.5,"now":1.5,"hasSlider":true}
+PASS | 同时飞行弹幕达到 500 条上限且队列排队不丢 | {"pushed":520,"active":500,"peak":500,"queued":21,"dropped":0}
+PASS | Canvas 实际绘制出弹幕像素（非空层） | {"nonTransparentPixelsInStrip":16550}
+PASS | 签到默认窗口 10 分钟（expiresAt-issuedAtMs = 600000） | {"durationMin":10,"span":600000,"code":"9906","anchor":{"lat":31.2304,"lng":121.4737,"acc":12,"at":"2026-12-25T09:31:02.760Z"}}
+PASS | 教师可自由设置签到时长为 3 分钟 | {"durationMin":3,"span":180000,"code":"3338"}
+PASS | 非法时长（999 分钟）回退到上次有效设置而非写坏 | {"durationMin":3,"span":180000}
+PASS | 重新发布 10 分钟窗口并生成新动态密码 | {"durationMin":10,"code":"6589"}
+PASS | 学生端入座后本设备绑定到 2503408007 | {"role":"student","sid":"2503408007","dev":"DEV-HLOZSP","bind":"2503408007","left":"10:00"}
+PASS | 错误动态密码被拒绝并给出提示 | {"open":true,"res":false,"err":"密码不正确，请核对教师公布的 4 位动态密码"}
+PASS | 正确密码 + 教室位置内签到成功（含距离核验） | {"name":"王小予","locOk":true,"method":"动态密码+同位置核验","distance":0}
+PASS | 同一设备登录第二个学号 2503408001 被拦截 | {"auto":false,"role":null,"sid":null,"bind":"2503408007"}
+PASS | 换绑必须填写原因（空原因被拒绝，≥4 字生成待审批申请） | {"bad":"rejected","ok":"pending","id":"dr17981910640396409","dev":"DEV-HLOZSP","from":"2503408007","to":"2503408001","reason":"原账号为室友代领，本人需用自己的学号完成课堂互动","pending":1}
+PASS | 提交申请但教师未同意前仍不可登录新账号 | false
+PASS | 教师端同意换绑后本设备绑定更新为 2503408001（记录原因与审批人） | {"ok":true,"bindAfterApprove":"2503408001","name":"张三","from":"2503408007","reason":"原账号为室友代领，本人需用自己的学号完成课堂互动","approvedBy":"演示教师","reqStatus":"approved","okRej":true,"bindAfterReject":"2503408001"}
+PASS | 教师拒绝的申请不改变绑定（另一条申请） | {"okRej":true,"bindAfterReject":"2503408001"}
+PASS | 教师同意后新账号 2503408001 可在原设备登录 | {"sid":"2503408001","bind":"2503408001"}
+PASS | 签到窗口超时后学生无法签到（拒绝并提示线下找老师） | {"open":false,"res":false,"err":"","rec":false,"signinOpen":false,"modalHidden":true}
+PASS | 教师线下补签写入出勤（记录方式=教师线下补签） | {"ok":true,"rec":{"manual":true,"method":"教师线下补签","name":"张三"},"state":"已签到","manualCount":1,"att":"正常"}
+PASS | 教师发布签退（窗口 5 分钟可自设、半径 100 米、免密码同位置核验） | {"active":true,"durationMin":5,"span":300000,"radius":100,"anchor":{"lat":31.2304,"lng":121.4737,"acc":12,"at":"2026-12-25T09:31:05.828Z"},"method":"同位置核验（免密码）"}
+PASS | 签退位置不在教室范围（约 1.1 公里外）时核验失败 | {"rec":false,"msg":"签退位置核验未通过：你当前距教室约 1112 米，超出 100 米范围，请回到教室后重试"}
+PASS | 回到教室位置后仅点击签退即成功（无动态密码校验，记录距离/精度） | {"name":"张三","locOk":true,"distance":22,"accuracy":8,"method":"同位置签退（免密码）","msg":""}
+PASS | 出勤总览实时统计正确（完整出勤/已签到未签退/未签到/线下补签） | {"total":2,"signed":2,"manual":1,"signedOut":1,"full":1,"signOnly":1,"unsigned":0,"absent":0,"r1":{"state":"完整出勤","manual":true,"out":true},"r7":{"state":"已签到未签退","manual":false,"out":false}}
+PASS | 教师端页面渲染出勤总览表格（DOM 明细行数=班级人数） | {"tableRows":2,"total":2,"text":"出勤总览 · 后台实时统计应到 2请假 0已签到 2（补签 1）未签到 0已签退 1完整出勤 1缺勤 0统计口径：签到 = 动态密码 + 位置核验（或教师线下补签）；签退 = 仅同位置核验、无需密码；完整出勤 = 签到且签退；请假免签到。 签退已发布，尚未签退 1 人。学生签到签退出勤判定王小予250340800709"}
+PASS | 过程化数据补丁包含 课堂签退/出勤总览/设备绑定/更换申请（含审批结果） | {"keys":["_说明","文件","课程","班级","班级码","操作人","角色","身份核验","生成时间","字段口径","名单来源","名单导入时间","名单","考勤变更","课堂弹幕","当前课堂","题库","随堂题目","随堂作答","每节课归档","课堂签到","课堂签退","出勤总览","设备绑定","设备更换申请","举手记录","提问记录","课堂公告","课堂作业","作业提交","随堂测评","隐私处理"],"signCount":2,"full":1,"manual":1,"detail":2,"outMethod":"同位置核验（免动态密码）","outWin":5,"bindSid":"2503408001","bindReason":"原账号为室友代领，本人需用自己的学号完成课堂互动","reqStatuses":["教师已拒绝","教师已同意"]}
+SUMMARY: 26/26 通过
