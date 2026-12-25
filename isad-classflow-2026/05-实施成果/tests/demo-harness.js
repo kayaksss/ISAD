@@ -97,6 +97,23 @@ assert("学习贴士可切换", (function(){
   var el = document.getElementById("dtText"); var before = el.textContent;
   global.ISADFun.nextTip(); return el.textContent !== before && el.textContent.length > 0;
 })());
+assert("教材小猫台词含问候/加油/好好学习/喵与颜文字", (function(){
+  var lines = (global.ISADFun && global.ISADFun.catLines) || [];
+  var all = lines.join("\n");
+  return lines.length >= 4 && all.indexOf("你好") > -1 && all.indexOf("加油") > -1 &&
+    all.indexOf("好好学习") > -1 && all.indexOf("喵") > -1 && /[ฅω｀´•̀ᴗฅ๑و✧]/.test(all);
+})());
+assert("点击教材小猫会弹出气泡说话", (function(){
+  if(!global.ISADFun || !global.ISADFun.catSay) return false;
+  var said = global.ISADFun.catSay();
+  var bubble = document.getElementById("catBubble");
+  return !!said && bubble.textContent === said && bubble.className.indexOf("show") > -1;
+})());
+assert("面板层级高于快捷栏，宽面板关闭按钮不被遮挡", (function(){
+  var q = /\.isd-quickbar\{[^}]*z-index:(\d+)/.exec(html);
+  var p = /\.isd-panel\{[^}]*z-index:(\d+)/.exec(html);
+  return !!q && !!p && Number(p[1]) > Number(q[1]) && Number(p[1]) < 9990;
+})());
 assert("教材知识索引已生成", Array.isArray(global.ISAD_KNOWLEDGE_INDEX) && global.ISAD_KNOWLEDGE_INDEX.length === 9);
 assert("九章正文已内联到同一页面壳", !!(global.ISAD_CHAPTERS && Object.keys(global.ISAD_CHAPTERS).length === 9 &&
   Object.keys(global.ISAD_CHAPTERS).every(function(k){ return global.ISAD_CHAPTERS[k] && global.ISAD_CHAPTERS[k].length > 100; })));
