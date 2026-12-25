@@ -19,10 +19,15 @@
   var MIGRATED_KEY = "isad_classroom_migrated_v17";
   var CHANNEL    = "isad-classflow-v16";
   var SHARED_FIELDS = ["version","classes","roster","rosterSource","rosterAt","attendance","hands","questions",
-    "notices","assignments","submissions","readNotices","signin","danmaku",
-    "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount"];
+    "notices","assignments","submissions","readNotices","signin","signout","danmaku",
+    "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount",
+    "deviceBindings","deviceRequests"];
   var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","quizSource","chapter"];
   var ROSTER_KEY = "isad_classflow_roster_v1";
+  var DEVICE_KEY = "isad_device_id_v20";
+  var SIGNIN_DEFAULT_MIN = 10;      /* 签到窗口默认 10 分钟，教师可自由设置 1–180 分钟 */
+  var SIGNOUT_DEFAULT_MIN = 10;     /* 签退窗口默认 10 分钟，教师可自由设置 1–180 分钟 */
+  var SIGN_MIN_MIN = 1, SIGN_MAX_MIN = 180;
   var COURSE = "信息系统分析与设计";
   var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
   var DEMO_CLASS_CODE = "ISAD-2026";
@@ -46,6 +51,144 @@
   var SEAT_INFO = parseSeat();
   var SEAT_KEY = SEAT_INFO ? SEAT_INFO.key : "";
   function localKey(){ return SEAT_KEY ? LOCAL_KEY + "::" + SEAT_KEY : LOCAL_KEY; }
+
+  /* ---------- 设备绑定：一台设备只能绑定一个学生账号 ----------
+     设备标识存 localStorage（同一浏览器/设备共享，跨标签页稳定），绑定关系存共享课堂数据。
+     换绑必须由学生填写原因提交申请，教师同意后才更新绑定；教师身份不占用学生绑定名额。 */
+  var DEVICE_CACHE = "";
+  var pendingDraft = null;   /* 被拦截的登录意图 { sid, name, classCode }，用于提交更换申请 */
+  function deviceId(){
+    if(DEVICE_CACHE) return DEVICE_CACHE;
+    var v = safeGet(localStorage, DEVICE_KEY);
+    if(!v || !/^DEV-[A-Z0-9]{6,}$/.test(v)){
+      v = "DEV-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      while(v.length < 10) v += "0";
+      safeSet(localStorage, DEVICE_KEY, v);
+    }
+    DEVICE_CACHE = v;
+    return v;
+  }
+  function deviceBinding(){ return (state.deviceBindings || {})[deviceId()] || null; }
+  function deviceBlocking(sid){
+    var b = deviceBinding();
+    return (b && String(b.sid) !== String(sid)) ? b : null;
+  }
+  function bindDevice(sid, name, cc){
+    if(!state.deviceBindings) state.deviceBindings = {};
+    var d = deviceId(), cur = state.deviceBindings[d];
+    if(cur && String(cur.sid) !== String(sid)) return false;   /* 不允许静默换绑 */
+    if(!cur){
+      state.deviceBindings[d] = { deviceId:d, sid:String(sid), name:name, classCode:cc || "", boundAt:now() };
+    } else if(cc && cur.classCode !== cc){
+      cur.classCode = cc;
+    }
+    return true;
+  }
+  function showDeviceReqBox(on, metaText){
+    var box = el("isdDeviceReqBox");
+    if(box) hidden(box, !on);
+    var meta = el("isdDeviceReqMeta");
+    if(meta && metaText) meta.innerHTML = metaText;
+    var stateEl = el("isdDeviceReqState");
+    if(stateEl && on){
+      var pending = pendingDeviceRequests().filter(function(r){ return r.deviceId === deviceId(); })[0];
+      stateEl.textContent = pending
+        ? ("已提交申请（" + (pending.time || "").slice(11,19) + "），等待教师同意：申请更换为 " +
+           pending.toName + "（" + pending.toSid + "），原因：" + pending.reason)
+        : "";
+    }
+  }
+  function pendingDeviceRequests(){
+    return (state.deviceRequests || []).filter(function(r){ return r && r.status === "pending"; });
+  }
+  function renderDeviceReqBox(){
+    var cur = deviceBinding();
+    if(!cur || !pendingDraft || String(pendingDraft.sid) === String(cur.sid)){
+      showDeviceReqBox(false, "");
+      return;
+    }
+    showDeviceReqBox(true,
+      '当前设备已绑定：<b>' + esc(cur.name) + '（' + esc(cur.sid) + '）</b>　→　申请更换为：<b>' +
+      esc(pendingDraft.name) + '（' + esc(pendingDraft.sid) + '）</b>');
+  }
+  /* 学生提交更换绑定申请（必须有原因）；toSid 必须是课程名单内的学生 */
+  function createDeviceRequest(sid, name, cc, reason){
+    reason = String(reason == null ? "" : reason).trim();
+    if(reason.length < 4){ toast("请填写更换原因（至少 4 个字），说明为什么要更换绑定账号", "warn"); return null; }
+    var cur = deviceBinding();
+    if(!cur){ toast("当前设备尚未绑定账号，无需申请更换", "warn"); return null; }
+    if(String(cur.sid) === String(sid)){ toast("当前设备已绑定该账号，无需更换", "warn"); return null; }
+    if(!state.deviceRequests) state.deviceRequests = [];
+    var exist = state.deviceRequests.filter(function(r){
+      return r.status === "pending" && r.deviceId === deviceId();
+    })[0];
+    if(exist){
+      if(String(exist.toSid) === String(sid)) return exist;
+      exist.status = "superseded"; exist.decidedAt = now(); exist.note = "被同一设备的新申请替代";
+    }
+    var req = { id:uid("dr"), deviceId:deviceId(), fromSid:String(cur.sid), fromName:cur.name,
+      toSid:String(sid), toName:String(name), classCode:cc || DEMO_CLASS_CODE,
+      reason:reason.slice(0, 200), time:now(), status:"pending" };
+    state.deviceRequests.unshift(req);
+    if(state.deviceRequests.length > 80) state.deviceRequests.length = 80;
+    save(); refreshAll();
+    return req;
+  }
+  function requestDeviceChange(reason){
+    if(typeof reason !== "string") reason = val("isdDeviceReason");
+    if(!pendingDraft || !pendingDraft.sid){
+      toast("请先用要更换的学号与姓名点击核验，系统确认本设备已绑定其他账号后再提交申请", "warn");
+      return null;
+    }
+    var req = createDeviceRequest(pendingDraft.sid, pendingDraft.name, pendingDraft.classCode, reason);
+    if(req){
+      toast("更换绑定申请已提交，等待教师同意");
+      pendingDraft = null;
+      renderAuth();
+    }
+    return req;
+  }
+  function requestDeviceChangeFor(sid, name, cc, reason){
+    return createDeviceRequest(sid, name, cc, reason);
+  }
+  function approveDeviceChange(reqId){
+    if(!requireRole("teacher", "审批设备更换申请")) return false;
+    var list = state.deviceRequests || [], req = null, i;
+    for(i = 0; i < list.length; i++){ if(list[i].id === reqId){ req = list[i]; break; } }
+    if(!req || req.status !== "pending"){ toast("该申请不存在或已处理", "warn"); return false; }
+    if(!state.deviceBindings) state.deviceBindings = {};
+    var cur = state.deviceBindings[req.deviceId];
+    if(cur && String(cur.sid) !== String(req.fromSid)){
+      req.status = "invalid"; req.decidedAt = now(); req.note = "设备绑定已变化，申请失效";
+      save(); refreshAll();
+      toast("申请已失效：该设备当前绑定账号与申请时不一致", "warn"); return false;
+    }
+    state.deviceBindings[req.deviceId] = { deviceId:req.deviceId, sid:req.toSid, name:req.toName,
+      classCode:req.classCode || (cur && cur.classCode) || "", boundAt:now(),
+      approvedBy:(state.identity && state.identity.name) || "教师", approvedAt:now(),
+      fromSid:req.fromSid, fromName:req.fromName, reason:req.reason };
+    req.status = "approved"; req.decidedAt = now();
+    req.decidedBy = (state.identity && state.identity.name) || "教师";
+    /* 若本端当前正以旧账号在线（同一设备），立即下线 */
+    if(state.identity && state.identity.role === "student" && String(state.identity.sid) === String(req.fromSid)){
+      state.identity = null; state.draftRole = "student"; state.draftCode = "";
+    }
+    save(); refreshAll();
+    if(window.ISADLive) window.ISADLive.onExternalSync();
+    toast("已同意更换：本设备绑定账号由 " + req.fromName + " 更换为 " + req.toName + "（" + req.toSid + "），请用新账号重新登录");
+    return true;
+  }
+  function rejectDeviceChange(reqId){
+    if(!requireRole("teacher", "审批设备更换申请")) return false;
+    var list = state.deviceRequests || [], req = null, i;
+    for(i = 0; i < list.length; i++){ if(list[i].id === reqId){ req = list[i]; break; } }
+    if(!req || req.status !== "pending"){ toast("该申请不存在或已处理", "warn"); return false; }
+    req.status = "rejected"; req.decidedAt = now();
+    req.decidedBy = (state.identity && state.identity.name) || "教师";
+    save(); refreshAll();
+    toast("已拒绝 " + req.toName + " 的更换绑定申请，本设备原绑定账号保持不变");
+    return true;
+  }
 
   /* 演示名单：学生身份必须经学号 + 实名 + 班级码三重核验；教师身份必须工号 + 口令 */
   var DEMO_STUDENTS = [
@@ -113,12 +256,13 @@
   }
   function fresh(){
     return {
-      version:"1.6", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
+      version:"2.0", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
       classes: makeDefaultClasses(), roster:[], rosterSource:"none", rosterAt:"",
       attendance:{}, hands:[], questions:[],
-      notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
+      notices:[], assignments:[], submissions:[], readNotices:[], signin:{}, signout:{},
       danmaku:[], lesson:null, liveTask:null, taskAnswers:[], sessions:[],
       questionBank:{ ai:[], teacher:[] },
+      deviceBindings:{}, deviceRequests:[],
       quiz:{ idx:0, picked:null, correct:0, answered:0 }, quizSource:"ai", patchCount:0, chapter:0
     };
   }
@@ -195,6 +339,17 @@
       authError("你已不在本班课程名单中，请联系授课教师");
       return true;
     }
+    /* 教师同意设备换绑后，仍以旧账号在线于本设备的会话立即失效 */
+    if(role() === "student"){
+      var db = deviceBinding();
+      if(db && String(db.sid) !== String(state.identity.sid)){
+        var newName = db.name, newSid = db.sid;
+        state.identity = null; state.draftRole = "student"; state.draftCode = "";
+        save(); refreshAll();
+        authError("本设备绑定账号已由教师更换为 " + newName + "（" + newSid + "），请用新账号重新登录");
+        return true;
+      }
+    }
     if(window.ISADLive) window.ISADLive.onExternalSync();
     refreshAll();
     /* 教师发布公告或动态签到密码时，本班学生端实时弹窗 */
@@ -204,6 +359,7 @@
   function resetDemo(){
     try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(LEGACY_KEY);
       sessionStorage.removeItem(localKey()); sessionStorage.removeItem(LOCAL_KEY); } catch(e){}
+    pendingDraft = null;
     state = fresh();
     if(SEAT_INFO) applySeatIdentity(SEAT_INFO);
     save(); refreshAll();
@@ -329,6 +485,9 @@
     }
     var lock = el("isdLockNote");
     if(lock) hidden(lock, !state.identity);
+    var devTag = el("isdDeviceId");
+    if(devTag) devTag.textContent = deviceId();
+    renderDeviceReqBox();
   }
   function pickRole(next){
     if(state.identity){ toast("身份已锁定；学生不可切换为教师，教师退出需再次确认", "warn"); return false; }
@@ -362,6 +521,14 @@
       var realMajor = hit.major || hit.专业 || "未填写";
       var clsObj = state.classes[joinCode];
       if(!clsObj){ return authError("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码"); }
+      /* 一台设备只能绑定一个学生账号；换绑须先提交申请并经教师同意 */
+      var blocked = deviceBlocking(sid);
+      if(blocked){
+        pendingDraft = { sid:sid, name:realName, classCode:joinCode };
+        renderAuth();
+        return authError("本设备已绑定账号 " + blocked.name + "（" + blocked.sid + "）。一台设备仅能绑定一个学生账号；如需更换，请在下方填写更换原因向教师提交申请，教师同意后才生效。");
+      }
+      pendingDraft = null;
       /* 防止同一学号冒充加入多个班级 */
       var other = null;
       for(var ck in state.classes){
@@ -374,10 +541,13 @@
         if(!clsObj.members) clsObj.members = [];
         clsObj.members.push({ sid:sid, name:realName, major:realMajor, joinedAt:now(), status:"正常" });
       }
+      if(!bindDevice(sid, realName, joinCode)){
+        return authError("本设备已绑定账号，更换绑定需教师同意后生效");
+      }
       state.classCode = joinCode;
       state.identity = { role:"student", name:realName, sid:sid, major:realMajor,
         course:clsObj.course || course, className:clsObj.className || className,
-        teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true };
+        teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true, deviceId:deviceId() };
     } else {
       if(/^\d{8,12}$/.test(sid)){
         return authError("学生学号不能进入教师端；请使用工号与教师口令");
@@ -401,6 +571,8 @@
         className:mine.className, teacherName:name, classCode:mine.code, time:now(), locked:true };
     }
     clearAuthError();
+    pendingDraft = null;
+    showDeviceReqBox(false, "");
     state.draftCode = code;
     state.patchCount++;
     save(); renderIdentity(); renderAuth(); refreshAll();
@@ -466,6 +638,14 @@
       state.signin[freshCode] = state.signin[old];
       delete state.signin[old];
     }
+    if(state.signout && state.signout[old]){
+      state.signout[freshCode] = state.signout[old];
+      delete state.signout[old];
+    }
+    Object.keys(state.deviceBindings || {}).forEach(function(k){
+      var b = state.deviceBindings[k];
+      if(b && b.classCode === old) b.classCode = freshCode;
+    });
     state.classCode = freshCode;
     state.identity.classCode = freshCode;
     save(); renderIdentity(); renderClass(); refreshAll();
@@ -676,26 +856,96 @@
       if(task && task.records){
         for(var rsid in task.records){ if(task.records[rsid] && task.records[rsid].locOk) locPass++; }
       }
-      var locNote = task && task.active
+      var signOpenNow = signinOpen(task);
+      var out = signoutTask(c.code);
+      var outOpenNow = signoutOpen(out);
+      var sum = attendanceSummary(c);
+      var locNote = task && signOpenNow
         ? (task.locOn
             ? '位置核验 <b>已开启</b> · 半径 <b>' + (task.radius || 80) + ' 米</b>' +
               (task.anchor ? ' · 教室锚点 ' + Number(task.anchor.lat).toFixed(4) + ', ' + Number(task.anchor.lng).toFixed(4) +
                 '（教师机精度 ±' + (task.anchor.acc || 0) + ' 米）' : '') +
               ' · 位置通过 <b>' + locPass + '</b> 人'
-            : '位置核验 <b>未开启</b>（仅校验动态密码；可结束签到后重新发布并勾选同位置核验）')
+            : '位置核验 <b>未开启</b>（仅校验动态密码；可重新发布并勾选同位置核验）')
         : '';
-      var signBlock = task && task.active
+      var signOptsHtml =
+        '<div class="isd-sign-opts"><label class="isd-check"><input type="checkbox" id="isdSignLocOn"' +
+          ((task ? task.locOn !== false : lastSignOpt.locOn) ? ' checked' : '') + '> 同位置核验（师生需在教室半径内）</label>' +
+          '<label>半径 <input type="number" id="isdSignRadius" min="10" max="1000" step="5" value="' +
+          (task ? (task.radius || 80) : (lastSignOpt.radius || 80)) + '" inputmode="numeric"> 米</label>' +
+          '<label>签到窗口 <input type="number" id="isdSignDuration" min="1" max="180" step="1" value="' +
+          (task ? (task.durationMin || SIGNIN_DEFAULT_MIN) : (lastSignOpt.durationMin || SIGNIN_DEFAULT_MIN)) + '" inputmode="numeric"> 分钟</label></div>' +
+        '<div class="isd-sign-error" id="isdSignLocError" role="alert" hidden></div>';
+      var signBlock = signOpenNow
         ? '<div class="isd-sign-card"><div><span>当前动态签到密码（发给学生，勿外传）</span>' +
           '<b class="isd-sign-code">' + esc(task.code) + '</b>' +
-          '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") + ' · 已签到 <b>' + st.signed +
-          '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）<br>' + locNote + '</small></div>' +
-          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码</button>' +
+          '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") +
+          ' · 签到窗口 <b>' + (task.durationMin || SIGNIN_DEFAULT_MIN) + ' 分钟</b>，剩余 <b id="isdSignLeftT">' + remainText(task.expiresAt) + '</b>' +
+          ' · 已签到 <b>' + st.signed + '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）<br>' + locNote + '</small>' +
+          signOptsHtml + '</div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码 / 重新计时</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.closeSignin()">结束签到</button></div></div>'
-        : '<div class="isd-sign-card idle"><div><span>课堂签到</span><small>尚未发布本节课的动态签到密码。课前可先点学生姓名登记请假，再发布签到；开启「同位置核验」时，教师机与学生机需同处教室半径内（浏览器定位）。</small>' +
-          '<div class="isd-sign-opts"><label class="isd-check"><input type="checkbox" id="isdSignLocOn"' + (lastSignOpt.locOn ? ' checked' : '') + '> 同位置核验（师生需在教室半径内）</label>' +
-          '<label>签到半径 <input type="number" id="isdSignRadius" min="10" max="1000" step="5" value="' + (lastSignOpt.radius || 80) + '" inputmode="numeric"> 米</label></div>' +
-          '<div class="isd-sign-error" id="isdSignLocError" role="alert" hidden></div></div>' +
+        : '<div class="isd-sign-card idle"><div><span>课堂签到 · 限时窗口</span><small>' +
+          (task ? '上一次签到' + (task.closedAt ? '已结束' : '已超时') + '（窗口 ' + (task.durationMin || SIGNIN_DEFAULT_MIN) + ' 分钟），已签到 ' + st.signed + ' 人；未签上的同学请线下找老师，点击下方成员行「补签」修改出勤。'
+            : '尚未发布本节课签到。发布后学生在窗口内（动态密码 + 可选同位置核验）完成签到；超过窗口未签上的同学，可线下找老师由教师点击「补签」修改出勤。') + '</small>' +
+          signOptsHtml + '</div>' +
           '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">发布动态签到密码</button></div></div>';
+      var outBlock = outOpenNow
+        ? '<div class="isd-sign-card"><div><span>课堂签退 · 仅位置核验（免动态密码）</span><small>发布于 ' +
+          esc((out.startAt || "").slice(11,19)) + ' · 签退窗口 <b>' + (out.durationMin || SIGNOUT_DEFAULT_MIN) + ' 分钟</b>，剩余 <b id="isdOutLeftT">' +
+          remainText(out.expiresAt) + '</b> · 已签退 <b>' + sum.signedOut + '</b> / 应到 <b>' + (sum.total - sum.leave) + '</b> · 半径 ' +
+          (out.radius || 80) + ' 米 · 教室锚点 ' + (out.anchor ? Number(out.anchor.lat).toFixed(4) + ', ' + Number(out.anchor.lng).toFixed(4) : '—') + '</small></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignout()">重新发布签退</button>' +
+          '<button type="button" class="ghost" onclick="ISADClassroom.closeSignout()">结束签退</button></div></div>'
+        : '<div class="isd-sign-card idle"><div><span>课堂签退 · 仅位置核验（可选）</span><small>' +
+          (out ? '上一次签退已结束 · 已签退 ' + sum.signedOut + ' 人，出勤总览已更新。' :
+            '课程结束前发布签退：学生只需点击「签退」，<b>位置在教室半径内即可，不需要动态密码</b>。') + '</small>' +
+          '<div class="isd-sign-opts"><label>签退窗口 <input type="number" id="isdOutDuration" min="1" max="180" step="1" value="' +
+          (lastOutOpt.durationMin || SIGNOUT_DEFAULT_MIN) + '" inputmode="numeric"> 分钟</label>' +
+          '<label>签退半径 <input type="number" id="isdOutRadius" min="10" max="1000" step="5" value="' +
+          (lastOutOpt.radius || 80) + '" inputmode="numeric"> 米</label></div>' +
+          '<div class="isd-sign-error" id="isdOutLocError" role="alert" hidden></div></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignout()">发布课堂签退</button></div></div>';
+      var attRowsHtml = sum.rows.map(function(r){
+        var sin, sout;
+        if(r.att === "请假" && !r.signin) sin = "请假（免签到）";
+        else if(!r.signin) sin = "未签到";
+        else if(r.signin.manual || r.signin.method === "教师线下补签") sin = esc(clockOf(r.signin.time)) + " · 教师线下补签";
+        else sin = esc(clockOf(r.signin.time)) + (r.signin.distance != null ? " · 距" + esc(r.signin.distance) + "m" : "") +
+          (r.signin.locOk ? " · 位置核验" : "");
+        sout = r.signout ? esc(clockOf(r.signout.time)) + (r.signout.distance != null ? " · 距" + esc(r.signout.distance) + "m" : "") + " · 位置核验通过" : "—";
+        return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td><td>' + sin + '</td><td>' + sout +
+          '</td><td><span class="tag ' + (r.state === "完整出勤" ? "ok" : (r.state === "未签到" ? "warn" : "muted")) + '">' + esc(r.state) + '</span></td></tr>';
+      }).join("");
+      var attBlock =
+        '<div class="isd-att-overview"><b>出勤总览 · 后台实时统计</b>' +
+        '<div class="isd-stat-row"><span>应到 <b>' + sum.total + '</b></span><span>请假 <b>' + sum.leave + '</b></span>' +
+        '<span>已签到 <b>' + sum.signed + '</b>' + (sum.manual ? '（补签 ' + sum.manual + '）' : '') + '</span>' +
+        '<span>未签到 <b>' + sum.unsigned + '</b></span><span>已签退 <b>' + sum.signedOut + '</b></span>' +
+        '<span>完整出勤 <b>' + sum.full + '</b></span><span>缺勤 <b>' + sum.absent + '</b></span></div>' +
+        '<p class="isd-map-key">统计口径：签到 = 动态密码 + 位置核验（或教师线下补签）；签退 = 仅同位置核验、无需密码；' +
+        '完整出勤 = 签到且签退；请假免签到。' +
+        (sum.signoutPublished ? ' 签退已发布，尚未签退 <b>' + sum.unsignedOut + '</b> 人。' : ' 本节课尚未发布签退。') + '</p>' +
+        (sum.rows.length ? '<table class="isd-act-table compact isd-att-table"><thead><tr><th>学生</th><th>签到</th><th>签退</th><th>出勤判定</th></tr></thead><tbody>' +
+          attRowsHtml + '</tbody></table>' : '') + '</div>';
+      var binds = state.deviceBindings || {};
+      var bindKeys = Object.keys(binds);
+      var pendingReqs = pendingDeviceRequests();
+      var devBlock =
+        '<div class="isd-device-box"><b>设备绑定与更换申请（一台设备只能绑定一个学生账号）</b>' +
+        '<p class="isd-map-key">学生用其他账号在本设备登录会被拦截并提示填写更换原因；<b>教师同意后才换绑</b>。本机设备标识 <b>' +
+        esc(deviceId()) + '</b>。</p>' +
+        '<div class="isd-list">' + (pendingReqs.length ? pendingReqs.map(function(r){
+          return '<div class="isd-device-req-row"><div><b>' + esc(r.toName) + '（' + esc(r.toSid) + '）</b> 申请更换本设备绑定账号<br>' +
+            '<small>原绑定：' + esc(r.fromName) + '（' + esc(r.fromSid) + '） · 设备 ' + esc(r.deviceId) + ' · ' + esc(clockOf(r.time)) + '</small>' +
+            '<p class="isd-reason">更换原因：' + esc(r.reason) + '</p></div>' +
+            '<div class="acts"><button type="button" onclick="ISADClassroom.approveDeviceChange(\'' + esc(r.id) + '\')">同意更换</button>' +
+            '<button type="button" class="ghost" onclick="ISADClassroom.rejectDeviceChange(\'' + esc(r.id) + '\')">拒绝</button></div></div>';
+        }).join("") : '<div class="isd-empty">当前没有待审批的设备更换申请</div>') + '</div>' +
+        (bindKeys.length ? '<div class="isd-bind-list"><small>已绑定设备（' + bindKeys.length + '）：</small>' + bindKeys.map(function(k){
+          var b = binds[k];
+          return '<span class="isd-bind-chip">' + esc(k) + ' → ' + esc(b.name) + '（' + esc(b.sid) + '）</span>';
+        }).join("") + '</div>' : '') + '</div>';
       box.innerHTML =
         '<div class="isd-code-card"><span>本班班级码（发给学生加入）</span><b>' + esc(c.code) + '</b>' +
         '<div class="acts"><button type="button" onclick="ISADClassroom.copyClassCode()">复制班级码</button>' +
@@ -709,51 +959,88 @@
           : '<b>尚未导入课程名单</b>，当前沿用演示名单；导入后教师上传的名单即为唯一准入依据') + '</p>' +
         '<div class="isd-stat-row"><span>正常 <b>' + st.normal + '</b></span><span>请假 <b>' + st.leave +
         '</b></span><span>缺勤 <b>' + st.absent + '</b></span><span>已签到 <b>' + st.signed + '</b></span></div>' +
-        signBlock +
+        signBlock + outBlock + attBlock + devBlock +
         '<div class="isd-roster-import"><b>① 学期开始前导入课程名单（CSV / TXT）</b>' +
         '<p>支持「学号,姓名,专业」或「序号,学号,姓名,专业」，可直接粘贴或上传文件。<b>导入会覆盖本班名单</b>：学生进入班级时填写的学号与姓名必须与名单完全一致；被移出名单的已登录学生会同步失效。</p>' +
         '<textarea id="isdRosterText" placeholder="示例：&#10;序号,学号,姓名,专业&#10;1,2503408001,张三,信息资源管理&#10;2,2503408002,李四,图书馆学"></textarea>' +
         '<div class="acts"><label class="isd-file-btn">选择 CSV/TXT 文件<input type="file" id="isdRosterFile" accept=".csv,.txt"></label>' +
         '<button type="button" onclick="ISADClassroom.importClassRoster()">导入并覆盖本班名单</button>' +
         '<button type="button" class="ghost" onclick="ISADClassroom.loadDemoRoster()">装载演示名单</button></div></div>' +
-        '<p class="isd-map-key">② 课前请假登记：点击下方<b>学生姓名</b>即可快速切换「请假 / 正常」，也可点右侧状态按钮标记缺勤；所有变更同步到「课堂点名」与入仓补丁。</p>' +
+        '<p class="isd-map-key">③ 课前请假 / 出勤修改：点击<b>学生姓名</b>快速切换「请假 / 正常」，右侧按钮可标记缺勤；<b>未赶上签到窗口的同学线下找老师后，点该行「补签」即可修改出勤</b>；所有变更同步到出勤总览、课堂点名与入仓补丁。</p>' +
         '<div class="isd-list">' + (members.length ? members.map(function(m){
           var a = attStatus(m.sid);
           var rec = signRec(c.code, m.sid);
+          var orec = signoutRec(c.code, m.sid);
           var signTag = a === "请假" ? '<span class="tag muted">免签到</span>'
             : (rec ? '<span class="tag ok">已签到 ' + esc((rec.time || "").slice(11,16)) +
-                     (rec.locOk && rec.distance != null ? ' · 距' + esc(rec.distance) + 'm' : '') + '</span>'
+                     (rec.manual || rec.method === "教师线下补签" ? ' · 补签'
+                       : (rec.locOk && rec.distance != null ? ' · 距' + esc(rec.distance) + 'm' : '')) + '</span>'
                    : '<span class="tag warn">未签到</span>');
+          var outTag = orec ? '<span class="tag ok">已签退 ' + esc((orec.time || "").slice(11,16)) + '</span>' : '';
+          var fixBtn = (!rec && a !== "请假")
+            ? '<button type="button" class="signfix" title="学生线下找老师后，教师点此补签修改出勤" onclick="ISADClassroom.manualSignin(\'' + esc(m.sid) + '\')">补签</button>' : '';
           function btn(status, cls){
             return '<button type="button" class="' + cls + (a === status ? ' on' : '') +
               '" onclick="ISADClassroom.setAttendance(\'' + esc(m.sid) + '\',\'' + status + '\')">' + status + '</button>';
           }
           return '<div class="isd-att-row"><span class="nm" title="点击快速登记请假" onclick="ISADClassroom.setAttendance(\'' +
             esc(m.sid) + '\',\'' + (a === "请假" ? "正常" : "请假") + '\')">' + esc(m.name) + '</span>' +
-            '<span class="sid">' + esc(m.sid) + '</span>' + signTag +
+            '<span class="sid">' + esc(m.sid) + '</span>' + signTag + outTag + fixBtn +
             btn("正常","") + btn("请假","leave") + btn("缺勤","absent") + '</div>';
         }).join("") : '<div class="isd-empty">暂无本班学生：请先在上方导入课程名单，或把班级码告诉学生。</div>') + '</div>';
     } else if(role() === "student" && c){
       var taskS = signTask(c.code);
       var recS = signRec(c.code, id.sid);
       var myAtt = attStatus(id.sid);
-      var signMsg = !taskS || !taskS.active ? "当前没有进行中的课堂签到"
-        : (recS ? "签到成功 · " + esc((recS.time || "").slice(11,19)) +
-            (recS.locOk && recS.distance != null ? " · 位置核验通过（距教室约 " + esc(recS.distance) + " 米）"
-              : (recS.method === "仅动态密码" ? " · 仅动态密码" : ""))
-          : (myAtt === "请假" ? "你已登记请假，本次免签到"
-            : (taskS.locOn
-                ? "课堂点名进行中：请输入动态密码，并在教室半径 " + (taskS.radius || 80) + " 米内完成位置核验"
-                : "课堂点名进行中，请输入教师发布的动态密码")));
-      var signBtn = taskS && taskS.active && !recS && myAtt !== "请假"
+      var sOpen = signinOpen(taskS);
+      var signMsg;
+      if(recS){
+        signMsg = "签到成功 · " + esc((recS.time || "").slice(11,19)) +
+          (recS.manual || recS.method === "教师线下补签" ? " · 教师线下补签（已修改出勤）"
+            : (recS.locOk && recS.distance != null ? " · 位置核验通过（距教室约 " + esc(recS.distance) + " 米）"
+              : (recS.method === "仅动态密码" ? " · 仅动态密码" : "")));
+      } else if(!taskS || !taskS.active){
+        signMsg = taskS && taskS.closedAt
+          ? "上一次签到已结束" + (myAtt === "请假" ? "" : "；如未签上，请线下找老师由教师补签修改出勤")
+          : "当前没有进行中的课堂签到";
+      } else if(myAtt === "请假"){
+        signMsg = "你已登记请假，本次免签到";
+      } else if(!sOpen){
+        signMsg = "签到窗口已关闭（发布后 " + (taskS.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟内有效），请线下找老师修改出勤 / 补签";
+      } else {
+        signMsg = "课堂点名进行中 · 窗口剩余 <b id=\"isdStuSignLeft\">" + remainText(taskS.expiresAt) + "</b>（共 " +
+          (taskS.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟）" +
+          (taskS.locOn ? "，请输入动态密码并在教室半径 " + (taskS.radius || 80) + " 米内完成位置核验" : "，请输入教师发布的动态密码");
+      }
+      var signBtn = sOpen && !recS && myAtt !== "请假"
         ? '<button type="button" onclick="ISADClassroom.openSigninModal()">' +
           (taskS.locOn ? '立即签到（密码 + 位置核验）' : '立即签到') + '</button>' : '';
+      /* 签退：只核验位置，不需要动态密码 */
+      var oS = signoutTask(c.code), oRecS = signoutRec(c.code, id.sid), oOpen = signoutOpen(oS);
+      var outMsg, outBtn = '';
+      if(oRecS){
+        outMsg = "签退成功 · " + esc(clockOf(oRecS.time)) + " · 位置核验通过（距教室约 " + esc(oRecS.distance) + " 米）";
+      } else if(!oS){
+        outMsg = "教师尚未发布签退；发布后只需点击「签退」，位置与教室一致即可，无需密码。";
+      } else if(!oOpen){
+        outMsg = "签退窗口已结束" + (myAtt === "请假" ? "（你已登记请假，无需签退）" : "；未签退请线下联系老师");
+      } else if(myAtt === "请假"){
+        outMsg = "你已登记请假，无需签退";
+      } else {
+        outMsg = "签退进行中 · 窗口剩余 <b id=\"isdStuOutLeft\">" + remainText(oS.expiresAt) + "</b>（共 " +
+          (oS.durationMin || SIGNOUT_DEFAULT_MIN) + " 分钟）· 在教室半径 " + (oS.radius || 80) + " 米内点击即可签退（无需动态密码）";
+        outBtn = '<button type="button" id="isdStuSignoutBtn" onclick="ISADClassroom.submitSignout()">立即签退（位置核验）</button>';
+      }
+      var outCard = '<div class="isd-sign-card student"><div><span>课堂签退 · 仅位置核验（免密码）</span><small>' + outMsg + '</small>' +
+        '<div class="isd-sign-loc" id="isdStuSignoutMsg" hidden><span class="isd-loc-dot"></span><span id="isdStuSignoutText"></span></div></div>' +
+        '<div class="acts">' + outBtn + '</div></div>';
       box.innerHTML =
         '<div class="isd-code-card student"><span>你所在的班级</span><b>' + esc(c.code) + '</b>' +
         '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) +
         ' · 已通过课程名单核验</small></div>' +
-        '<div class="isd-sign-card student"><div><span>课堂签到</span><small>' + signMsg + '</small></div>' +
+        '<div class="isd-sign-card student"><div><span>课堂签到 · 动态密码 + 同位置核验</span><small>' + signMsg + '</small></div>' +
         '<div class="acts">' + signBtn + '</div></div>' +
+        outCard +
         '<p class="isd-map-key">加入本班后，你的举手、提问、课堂练习与作业提交都会带上班级码，教师可按班管理；你不能查看或切换其他班级。</p>' +
         '<div class="isd-list">' + ((c.members || []).map(function(m){
           return '<div class="isd-item"><span class="who">' + esc(m.name) + (m.sid === id.sid ? '（我）' : '') +
@@ -1442,9 +1729,62 @@
     return true;
   }
 
-  /* ---------- 课堂动态密码 + 同位置核验签到 ---------- */
-  var lastSignOpt = { locOn:true, radius:80 };
+  /* ---------- 课堂动态密码 + 同位置核验签到（限时窗口） / 同位置免密码签退 ---------- */
+  var lastSignOpt = { locOn:true, radius:80, durationMin:SIGNIN_DEFAULT_MIN };
+  var lastOutOpt  = { radius:80, durationMin:SIGNOUT_DEFAULT_MIN };
   var liveFix = null;   /* 学生端本次签到弹窗内获取到的位置缓存，不落盘 */
+  function signinOpen(t){
+    if(!t || !t.active) return false;
+    if(t.expiresAt && Date.now() > Number(t.expiresAt)) return false;
+    return true;
+  }
+  function signoutTask(cc){ return (state.signout || {})[cc] || null; }
+  function signoutRec(cc, sid){ var t = signoutTask(cc); return t && t.records ? t.records[sid] : null; }
+  function signoutOpen(t){
+    if(!t || !t.active) return false;
+    if(t.expiresAt && Date.now() > Number(t.expiresAt)) return false;
+    return true;
+  }
+  function remainText(expiresAt){
+    if(!expiresAt) return "--:--";
+    var ms = Number(expiresAt) - Date.now();
+    if(ms <= 0) return "00:00";
+    var s = Math.ceil(ms / 1000), m = Math.floor(s / 60);
+    s = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function clockOf(iso){ return (iso || "").slice(11, 19); }
+  /* 出勤总览：签到 / 签退 / 请假 / 补签 / 完整出勤 的实时统计（教师端直接可见） */
+  function attendanceSummary(c){
+    var ms = (c && c.members) || [];
+    var out = { total:ms.length, leave:0, signed:0, manual:0, unsigned:0, signedOut:0,
+      unsignedOut:0, full:0, signOnly:0, outOnly:0, absent:0, signoutPublished:false, rows:[] };
+    var so = c ? signoutTask(c.code) : null;
+    out.signoutPublished = !!(so && so.startAt);
+    out.rows = ms.map(function(m){
+      var a = attStatus(m.sid), rec = signRec(c.code, m.sid), orec = signoutRec(c.code, m.sid);
+      var r = { sid:m.sid, name:m.name, att:a, signin:rec || null, signout:orec || null, state:"" };
+      if(a === "请假"){
+        r.state = "请假"; out.leave++;
+        if(orec) out.signedOut++;
+        return r;
+      }
+      if(rec){
+        out.signed++;
+        if(rec.manual || rec.method === "教师线下补签") out.manual++;
+      } else {
+        out.unsigned++; out.absent++;
+      }
+      if(orec) out.signedOut++;
+      if(rec && orec){ r.state = "完整出勤"; out.full++; }
+      else if(rec){ r.state = out.signoutPublished ? "已签到未签退" : "已签到"; out.signOnly++; }
+      else if(orec){ r.state = "仅签退"; out.outOnly++; }
+      else { r.state = "未签到"; }
+      if(out.signoutPublished && !orec) out.unsignedOut++;
+      return r;
+    });
+    return out;
+  }
   function makeSignCode(){
     return String(1000 + Math.floor(Math.random() * 9000));
   }
@@ -1502,8 +1842,12 @@
       : (prev ? prev.locOn !== false : true);
     var radEl = el("isdSignRadius");
     var rv = (radEl && radEl.value !== "" && radEl.value != null) ? parseInt(radEl.value, 10) : NaN;
-    if(!(rv >= 10 && rv <= 1000)) rv = (prev && prev.radius) ? prev.radius : 80;
-    return { locOn:!!locOn, radius:rv };
+    if(!(rv >= 10 && rv <= 1000)) rv = (prev && prev.radius) ? prev.radius : (lastSignOpt.radius || 80);
+    var durEl = el("isdSignDuration");
+    var dv = (durEl && durEl.value !== "" && durEl.value != null) ? parseInt(durEl.value, 10) : NaN;
+    if(!(dv >= SIGN_MIN_MIN && dv <= SIGN_MAX_MIN))
+      dv = (prev && prev.durationMin) ? prev.durationMin : (lastSignOpt.durationMin || SIGNIN_DEFAULT_MIN);
+    return { locOn:!!locOn, radius:rv, durationMin:dv };
   }
   function signinInlineError(msg){
     var err = el("isdSignError");
@@ -1522,21 +1866,23 @@
     if(!c){ toast("未找到当前班级", "warn"); return false; }
     var prev = signTask(c.code);
     var opt = readSigninOptions(prev);
-    lastSignOpt = { locOn:!!opt.locOn, radius:opt.radius };
+    lastSignOpt = { locOn:!!opt.locOn, radius:opt.radius, durationMin:opt.durationMin };
     var errBox = el("isdSignLocError");
     if(errBox){ errBox.textContent = ""; errBox.hidden = true; }
     function commit(anchor){
       var old = state.signin[c.code];
       if(!state.signin) state.signin = {};
+      var nowMs = Date.now();
       state.signin[c.code] = {
-        code:makeSignCode(), issuedAt:now(), active:true,
+        code:makeSignCode(), issuedAt:now(), issuedAtMs:nowMs, active:true,
+        durationMin:opt.durationMin, expiresAt:nowMs + opt.durationMin * 60000,
         locOn:!!opt.locOn, radius:opt.radius, anchor:anchor || null,
         records:(old && old.records) ? old.records : {}
       };
-      save(); renderClass(); renderAttendance(); renderQuick();
+      save(); refreshAll();
       toast("已发布动态签到密码 " + state.signin[c.code].code +
         (opt.locOn ? "（需在半径 " + opt.radius + " 米内签到）" : "（仅密码签到，未启用位置核验）") +
-        "，本班学生端将收到签到弹窗");
+        "，签到窗口 " + opt.durationMin + " 分钟；超时未签可由教师线下补签");
     }
     if(!opt.locOn){ commit(null); return true; }
     var eb = el("isdSignLocError");
@@ -1559,8 +1905,10 @@
     if(!requireRole("teacher", "结束签到")) return false;
     var c = myClass(), t = c && signTask(c.code);
     if(!t){ toast("当前没有进行中的签到", "warn"); return false; }
-    t.active = false; save(); renderClass(); renderAttendance(); renderQuick();
-    toast("已结束本节课签到"); return true;
+    var wasOpen = signinOpen(t);
+    t.active = false; if(wasOpen) t.closedAt = now();
+    save(); refreshAll();
+    toast(wasOpen ? "已提前结束签到；未签到同学可线下找老师补签" : "本次签到已关闭"); return true;
   }
   function refreshStudentFix(t){
     setSigninLocUi("locating", "正在获取你的位置，需在教室半径 " + (t.radius || 80) + " 米内…");
@@ -1587,6 +1935,11 @@
     if(role() !== "student"){ toast("仅本班学生可签到", "warn"); return false; }
     var c = myClass(), t = c && signTask(c.code);
     if(!t || !t.active){ toast("教师尚未发布签到密码", "warn"); return false; }
+    if(!signinOpen(t)){
+      hidden(el("isdSignModal"), true);
+      toast("签到窗口已关闭（发布后 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟内有效），请线下找老师补签", "warn");
+      return false;
+    }
     var id = state.identity;
     if(attStatus(id.sid) === "请假"){ toast("你已登记请假，本次免签到", "warn"); return false; }
     if(signRec(c.code, id.sid)){ toast("你已完成本次签到", "ok"); return false; }
@@ -1597,6 +1950,10 @@
     var meta = el("isdSignMeta");
     if(meta) meta.textContent = "班级 " + c.code + " · " + (id.name || "学生") + "（" + id.sid + "）· 请输入教师现场公布的动态密码" +
       (t.locOn ? "，并在教室半径 " + (t.radius || 80) + " 米内完成位置核验" : "（本次仅校验密码）");
+    var winEl = el("isdSignModalLeft");
+    if(winEl) winEl.textContent = remainText(t.expiresAt);
+    var winBox = el("isdSignWindow");
+    if(winBox) winBox.textContent = "签到窗口共 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟";
     var locBox = el("isdSignLocBox");
     if(locBox) locBox.hidden = !t.locOn;
     if(t.locOn) refreshStudentFix(t);
@@ -1649,6 +2006,11 @@
     if(role() !== "student"){ closeSigninModal(); return false; }
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
     if(!t || !t.active){ closeSigninModal(); toast("签到已结束", "warn"); return false; }
+    if(!signinOpen(t)){
+      closeSigninModal();
+      toast("签到窗口已关闭（超过 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟），请线下找老师修改出勤 / 补签", "warn");
+      return false;
+    }
     var code = val("isdSignInput");
     if(code !== t.code){
       var err = el("isdSignError");
@@ -1685,11 +2047,205 @@
     if(role() !== "student") return false;
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
     if(!t || !t.active || !id) return false;
+    if(!signinOpen(t)) return false;
     if(attStatus(id.sid) === "请假" || signRec(c.code, id.sid)) return false;
     try { if(sessionStorage.getItem(signinPromptKey(t.code)) === "1") return false; } catch(e){}
     var ok = openSigninModal();
     if(ok) markSigninPrompted(t.code);
     return ok;
+  }
+
+  /* ---------- 线下补签：未在签到窗口内签上的同学，教师可修改出勤 ---------- */
+  function manualSignin(sid){
+    if(!requireRole("teacher", "线下补签")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    sid = String(sid || "");
+    var m = null;
+    (c.members || []).forEach(function(x){ if(x.sid === sid) m = x; });
+    if(!m){ toast("未找到该学生，无法补签", "warn"); return false; }
+    if(!state.signin) state.signin = {};
+    if(!state.signin[c.code]){
+      state.signin[c.code] = { code:"", issuedAt:now(), issuedAtMs:Date.now(), durationMin:SIGNIN_DEFAULT_MIN,
+        expiresAt:0, active:false, closedAt:now(), locOn:false, radius:lastSignOpt.radius || 80,
+        anchor:null, records:{} };
+    }
+    var t = state.signin[c.code];
+    if(!t.records) t.records = {};
+    var teacherName = (state.identity && state.identity.name) || "教师";
+    t.records[sid] = { time:now(), name:m.name, classCode:c.code, locOk:false, manual:true,
+      method:"教师线下补签", operator:teacherName };
+    state.attendance[sid] = { status:"正常", time:now(), operator:teacherName, classCode:c.code, note:"线下补签" };
+    save(); refreshAll();
+    toast("已为 " + m.name + "（" + sid + "）线下补签，出勤统计已更新");
+    return true;
+  }
+
+  /* ---------- 课堂签退：只做同位置核验，不需要动态密码 ---------- */
+  function readSignoutOptions(){
+    var radEl = el("isdOutRadius");
+    var rv = (radEl && radEl.value !== "" && radEl.value != null) ? parseInt(radEl.value, 10) : NaN;
+    if(rv >= 10 && rv <= 1000) lastOutOpt.radius = rv;
+    var durEl = el("isdOutDuration");
+    var dv = (durEl && durEl.value !== "" && durEl.value != null) ? parseInt(durEl.value, 10) : NaN;
+    if(dv >= SIGN_MIN_MIN && dv <= SIGN_MAX_MIN) lastOutOpt.durationMin = dv;
+    return { radius:lastOutOpt.radius || 80, durationMin:lastOutOpt.durationMin || SIGNOUT_DEFAULT_MIN };
+  }
+  function publishSignout(){
+    if(!requireRole("teacher", "发布课堂签退")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var opt = readSignoutOptions();
+    var sn = signTask(c.code);
+    var anchor = (sn && sn.anchor) ? sn.anchor : null;
+    var errBox = el("isdOutLocError");
+    if(errBox){ errBox.textContent = ""; errBox.hidden = true; }
+    function commit(anc){
+      if(!state.signout) state.signout = {};
+      var prev = state.signout[c.code];
+      var nowMs = Date.now();
+      state.signout[c.code] = {
+        active:true, startAt:now(), startAtMs:nowMs, durationMin:opt.durationMin,
+        expiresAt:nowMs + opt.durationMin * 60000, radius:opt.radius,
+        anchor:{ lat:roundCoord(anc.lat), lng:roundCoord(anc.lng), acc:Math.round(anc.acc || 0), at:now() },
+        records:(prev && prev.records) ? prev.records : {},
+        method:"同位置核验（免密码）"
+      };
+      save(); refreshAll();
+      toast("已发布课堂签退：窗口 " + opt.durationMin + " 分钟，学生在半径 " + opt.radius +
+        " 米内点击「签退」即可，无需动态密码");
+    }
+    if(anchor){ commit(anchor); return true; }
+    if(errBox){ errBox.textContent = "正在获取教师机位置作为签退锚点，请在浏览器弹窗中允许定位…"; errBox.hidden = false; }
+    var finished = false, ret = false;
+    locateOnce(function(pos){
+      finished = true; ret = true; commit(pos);
+    }, function(err){
+      finished = true; ret = false;
+      var msg = "无法获取教师机位置（" + err.message + "），签退未发布。请允许浏览器定位后重试，或先成功发布一次同位置签到以复用教室锚点。";
+      var box = el("isdOutLocError");
+      if(box){ box.textContent = msg; box.hidden = false; }
+      toast("位置获取失败，签退未发布", "warn");
+    });
+    return finished ? ret : true;
+  }
+  function closeSignout(){
+    if(!requireRole("teacher", "结束签退")) return false;
+    var c = myClass(), o = c && signoutTask(c.code);
+    if(!o){ toast("当前没有课堂签退", "warn"); return false; }
+    var wasOpen = signoutOpen(o);
+    o.active = false; if(wasOpen) o.closedAt = now();
+    save(); refreshAll();
+    toast(wasOpen ? "签退已结束，班级出勤统计已更新，可在「我的班级」查看出勤总览" : "签退已结束");
+    return true;
+  }
+  function setSignoutUi(cls, text){
+    var box = el("isdStuSignoutMsg");
+    if(!box) return;
+    box.hidden = false;
+    box.className = "isd-sign-loc" + (cls ? " " + cls : "");
+    var txt = el("isdStuSignoutText");
+    if(txt) txt.textContent = text || "";
+  }
+  function submitSignout(){
+    if(role() !== "student"){ toast("仅本班学生可签退", "warn"); return false; }
+    var c = myClass(), id = state.identity, o = c && signoutTask(c.code);
+    if(!o || !o.active){ toast("当前没有进行中的课堂签退", "warn"); return false; }
+    if(!signoutOpen(o)){ toast("签退窗口已结束", "warn"); return false; }
+    if(attStatus(id.sid) === "请假"){ toast("你已登记请假，无需签退", "warn"); return false; }
+    if(signoutRec(c.code, id.sid)){ toast("你已完成本次签退", "ok"); return false; }
+    if(!o.anchor){ toast("教师未设置教室位置锚点，请联系教师重新发布签退", "warn"); return false; }
+    var radius = Number(o.radius) || 80;
+    var btn = el("isdStuSignoutBtn");
+    if(btn){ btn.disabled = true; btn.textContent = "正在核验位置…"; }
+    function resetBtn(){ var b = el("isdStuSignoutBtn"); if(b){ b.disabled = false; b.textContent = "立即签退（位置核验）"; } }
+    var finished = false, result = false;
+    locateOnce(function(pos){
+      finished = true;
+      var d = distanceM(pos, o.anchor);
+      var slack = Math.min(25, Math.max(0, Number(pos.acc) || 0));
+      if(d > radius + slack){
+        resetBtn();
+        var msg = "签退位置核验未通过：你当前距教室约 " + fmtDist(d) + " 米，超出 " + radius + " 米范围，请回到教室后重试";
+        setSignoutUi("fail", msg);
+        toast(msg, "warn");
+        result = false; return;
+      }
+      if(!o.records) o.records = {};
+      o.records[id.sid] = { time:now(), name:id.name, classCode:c.code, locOk:true,
+        distance:Math.round(d), accuracy:Math.round(pos.acc || 0), method:"同位置签退（免密码）" };
+      save(); refreshAll();
+      toast("签退成功：" + id.name + "（" + id.sid + "）· 距教室约 " + fmtDist(d) + " 米");
+      result = true;
+    }, function(err){
+      finished = true; resetBtn();
+      var msg = "签退位置核验失败：" + err.message + "。请允许浏览器定位后重试";
+      setSignoutUi("fail", msg);
+      toast(msg, "warn");
+      result = false;
+    });
+    return finished ? result : true;
+  }
+  function renderSignoutBanner(){
+    var bar = el("isdSignoutBanner");
+    if(!bar) return;
+    if(role() !== "student" || !state.identity){ hidden(bar, true); return; }
+    var c = myClass(), o = c && signoutTask(c.code);
+    if(!o || !signoutOpen(o) || attStatus(state.identity.sid) === "请假" ||
+       signoutRec(c.code, state.identity.sid)){ hidden(bar, true); return; }
+    var html = '<span>● 课堂签退进行中 · 剩余 <b id="isdStuOutBannerLeft">' + remainText(o.expiresAt) +
+      '</b> · 在教室半径 ' + (o.radius || 80) + ' 米内点击即可（无需密码）</span>' +
+      '<button type="button" onclick="ISADClassroom.submitSignout()">立即签退</button>';
+    try { if(bar.innerHTML !== html) bar.innerHTML = html; } catch(e){}
+    hidden(bar, false);
+  }
+  function updateSignClockDom(c){
+    var t = c && signTask(c.code), o = c && signoutTask(c.code);
+    if(t && t.active){
+      var ts = remainText(t.expiresAt);
+      ["isdSignLeftT","isdSignModalLeft","isdStuSignLeft"].forEach(function(id){
+        var n = el(id); if(n) n.textContent = ts;
+      });
+    }
+    if(o && o.active){
+      var os = remainText(o.expiresAt);
+      ["isdOutLeftT","isdStuOutLeft","isdStuOutBannerLeft"].forEach(function(id){
+        var n = el(id); if(n) n.textContent = os;
+      });
+    }
+  }
+  function signClockTick(){
+    var c = myClass();
+    if(!c) return;
+    var changed = false;
+    var t = signTask(c.code);
+    if(t && t.active && t.expiresAt && Date.now() > Number(t.expiresAt)){
+      t.active = false; t.closedAt = now();
+      save();
+      if(role() === "teacher"){
+        refreshAll();
+        toast("签到窗口（" + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟）已到，自动关闭；未签到同学可点「补签」修改出勤");
+      } else {
+        hidden(el("isdSignModal"), true);
+        refreshAll();
+        toast("签到已超时关闭，请线下找老师修改出勤 / 补签", "warn");
+      }
+      changed = true;
+    }
+    var o = signoutTask(c.code);
+    if(o && o.active && o.expiresAt && Date.now() > Number(o.expiresAt)){
+      o.active = false; o.closedAt = now();
+      save();
+      if(role() === "teacher"){
+        refreshAll();
+        toast("签退窗口（" + (o.durationMin || SIGNOUT_DEFAULT_MIN) + " 分钟）已结束，班级出勤统计已生成");
+      } else {
+        refreshAll();
+        toast("签退已截止");
+      }
+      changed = true;
+    }
+    if(!changed) updateSignClockDom(c);
   }
 
   /* ---------- 过程化数据入仓补丁 ---------- */
@@ -1708,8 +2264,10 @@
       身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 姓名与教师导入课程名单一致 + 班级码" : "未核验"),
       生成时间: now(),
       字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","弹幕内容与发送时间",
-        "课堂活跃度统计（仅教师可见）","随堂题目作答","上课/下课与每节课考勤活跃归档",
-        "公告","作业提交文件元信息","课堂签到时间","签到位置核验距离与定位精度","课程名单来源与导入时间"],
+        "课堂活跃度统计（仅教师可见；弹幕按全班 ≥15% 同学同内容共识口径计入）","随堂题目作答",
+        "上课/下课与每节课考勤活跃归档","公告","作业提交文件元信息","课堂签到时间（窗口内）",
+        "签到位置核验距离与定位精度","教师线下补签记录","课堂签退时间与位置核验距离（免密码）",
+        "课程名单来源与导入时间","设备绑定与更换申请（原因与审批结果）"],
       名单来源: state.rosterSource === "teacher" ? "教师导入" : (state.rosterSource === "demo" ? "演示名单" : "未导入"),
       名单导入时间: state.rosterAt || "",
       名单: state.roster || [],
@@ -1740,12 +2298,51 @@
         for(var ck in (state.signin || {})){
           var t = state.signin[ck];
           out.push({ 班级码:ck, 发布时间:t.issuedAt, 状态:t.active ? "进行中" : "已结束",
+            窗口分钟:t.durationMin || SIGNIN_DEFAULT_MIN, 截止时间:t.expiresAt ? new Date(t.expiresAt).toISOString() : "",
+            关闭时间:t.closedAt || "",
             位置核验:t.locOn ? ("开启（半径 " + (t.radius || 80) + " 米）") : "未开启（仅动态密码）",
             教室锚点:t.anchor ? { 纬度:t.anchor.lat, 经度:t.anchor.lng, 定位精度米:t.anchor.acc } : null,
             签到记录:t.records || {} });   /* 动态密码本身不入仓 */
         }
         return out;
       })(),
+      课堂签退: (function(){
+        var out = [];
+        for(var oc in (state.signout || {})){
+          var o = state.signout[oc];
+          out.push({ 班级码:oc, 发布时间:o.startAt, 状态:o.active ? "进行中" : "已结束",
+            窗口分钟:o.durationMin || SIGNOUT_DEFAULT_MIN, 截止时间:o.expiresAt ? new Date(o.expiresAt).toISOString() : "",
+            关闭时间:o.closedAt || "", 核验方式:"同位置核验（免动态密码）",
+            位置半径米:o.radius || 80,
+            教室锚点:o.anchor ? { 纬度:o.anchor.lat, 经度:o.anchor.lng, 定位精度米:o.anchor.acc } : null,
+            签退记录:o.records || {} });
+        }
+        return out;
+      })(),
+      出勤总览: (function(){
+        var c = (state.identity && state.identity.classCode) ? state.classes[state.identity.classCode] : null;
+        if(!c) return null;
+        var sm = attendanceSummary(c);
+        return { 应到:sm.total, 请假:sm.leave, 已签到:sm.signed, 线下补签:sm.manual, 未签到:sm.unsigned,
+          已签退:sm.signedOut, 完整出勤:sm.full, 已签到未签退:sm.signOnly, 仅签退:sm.outOnly, 缺勤:sm.absent,
+          未签退:sm.unsignedOut, 名单明细:sm.rows.map(function(r){
+            return { 学号:r.sid, 姓名:r.name, 请假:r.att === "请假", 签到时间:r.signin ? r.signin.time : "",
+              签到方式:r.signin ? (r.signin.method || "") : "", 签到距离米:r.signin && r.signin.distance != null ? r.signin.distance : "",
+              签退时间:r.signout ? r.signout.time : "",
+              签退距离米:r.signout && r.signout.distance != null ? r.signout.distance : "", 出勤判定:r.state };
+          }) };
+      })(),
+      设备绑定: Object.keys(state.deviceBindings || {}).map(function(k){
+        var b = state.deviceBindings[k];
+        return { 设备:b.deviceId || k, 绑定学号:b.sid, 绑定姓名:b.name, 绑定时间:b.boundAt,
+          审批教师:b.approvedBy || "", 原绑定学号:b.fromSid || "", 原绑定姓名:b.fromName || "", 更换原因:b.reason || "" };
+      }),
+      设备更换申请: (state.deviceRequests || []).map(function(r){
+        return { 申请编号:r.id, 设备:r.deviceId, 原绑定:r.fromName + "（" + r.fromSid + "）",
+          申请更换为:r.toName + "（" + r.toSid + "）", 更换原因:r.reason, 提交时间:r.time,
+          状态:({pending:"待教师审批",approved:"教师已同意",rejected:"教师已拒绝",invalid:"已失效",superseded:"被新申请替代"})[r.status] || r.status,
+          审批时间:r.decidedAt || "", 审批教师:r.decidedBy || "" };
+      }),
       举手记录: cls(state.hands),
       提问记录: cls(state.questions),
       课堂公告: cls(state.notices),
@@ -1788,6 +2385,7 @@
     renderIdentity(); renderHand(); renderAsk(); renderQuestionWall(); renderAttendance();
     renderAuth(); renderQuick(); renderQuiz(); renderAI(); renderClass();
     renderNoticeTeacher(); renderNoticeStudent(); renderAssignTeacher(); renderAssignStudent();
+    renderSignoutBanner();
   }
 
   /* ---------- UI 片段 ---------- */
@@ -1818,8 +2416,15 @@
           '<button type="button" onclick="ISADClassroom.submitIdentity()">核验并进入课堂</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">教师退出</button>' +
         '</div>' +
+        '<div class="isd-device-req" id="isdDeviceReqBox" hidden>' +
+          '<b>本设备更换绑定账号申请</b>' +
+          '<p id="isdDeviceReqMeta"></p>' +
+          '<textarea id="isdDeviceReason" maxlength="200" placeholder="请填写更换原因（必填，至少 4 个字）：例如 之前用同学账号登录过，现在换回本人账号"></textarea>' +
+          '<div class="isd-auth-actions"><button type="button" onclick="ISADClassroom.requestDeviceChange()">提交更换绑定申请</button></div>' +
+          '<p class="isd-device-req-state" id="isdDeviceReqState"></p>' +
+        '</div>' +
         '<p class="isd-lock-note" id="isdLockNote" hidden>身份已锁定：学生不可切换身份；教师退出需二次确认。现场演示可用“演示”面板重置。</p>' +
-        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息、名单与定位结果只在本机浏览器比较与留存；真实部署须接入服务端鉴权、名单同步与位置可信校验。</p>' +
+        '<p class="isd-auth-note">设备绑定：本机设备标识 <b id="isdDeviceId">—</b>，一台设备仅能绑定一个学生账号；更换绑定须由学生填写原因提交申请，<b>教师同意后</b>才生效。合规边界：本演示不连接教务系统或生产云端，核验信息、名单与定位结果只在本机浏览器比较与留存；真实部署须接入服务端鉴权、名单同步与位置可信校验。</p>' +
       '</div>' +
     '</div>' +
 
@@ -1963,11 +2568,14 @@
       '<pre id="isdPatchPreview"></pre><div class="acts"><button type="button" onclick="ISADClassroom.downloadPatch()">下载 JSON 补丁</button>' +
       '<button type="button" onclick="ISADClassroom.renderPatch()">刷新预览</button></div></div></section>' +
 
+    '<div class="isd-signout-banner" id="isdSignoutBanner" hidden></div>' +
+
     '<div class="isd-modal" id="isdSignModal" hidden>' +
       '<div class="isd-modal-card">' +
         '<span class="isd-auth-kicker">课堂点名 · 动态密码 + 同位置核验</span>' +
         '<h3>请输入签到密码并完成位置核验</h3>' +
         '<p class="isd-modal-meta" id="isdSignMeta"></p>' +
+        '<div class="isd-sign-window" id="isdSignWindow">签到窗口剩余 <b id="isdSignModalLeft">--:--</b> · 超时未签到请线下找老师补签</div>' +
         '<div class="isd-modal-body">' +
           '<div class="isd-sign-loc" id="isdSignLocBox" hidden><span class="isd-loc-dot"></span><span id="isdSignLocText"></span></div>' +
           '<label>4 位动态密码<input type="text" id="isdSignInput" maxlength="8" inputmode="numeric" placeholder="例如 4826" ' +
@@ -2027,11 +2635,18 @@
       if(!clsObj.members.some(function(m){ return m.sid === sid; })){
         clsObj.members.push({ sid:hit.sid, name:hit.name, major:hit.major, joinedAt:now(), status:"正常" });
       }
+      /* 座位模式同样受“一台设备一个学生账号”约束：座位账号不是本机已绑定时需教师同意换绑 */
+      if(deviceBlocking(sid)){
+        pendingDraft = { sid:sid, name:hit.name, classCode:cc };
+        return false;
+      }
+      pendingDraft = null;
+      if(!bindDevice(sid, hit.name, cc)) return false;
       state.classCode = cc;
       state.draftRole = "student";
       state.identity = { role:"student", name:hit.name, sid:hit.sid, major:hit.major,
         course:clsObj.course, className:clsObj.className, teacherName:clsObj.teacherName,
-        classCode:cc, time:now(), locked:true };
+        classCode:cc, time:now(), locked:true, deviceId:deviceId() };
       return true;
     }
     return false;
@@ -2059,6 +2674,7 @@
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
     autoSeat(); listenSync();
+    try { if(typeof setInterval === "function") setInterval(signClockTick, 1000); } catch(e){}
     if(document.addEventListener && !window.__isdEscBound){
       window.__isdEscBound = true;
       document.addEventListener("keydown", function(ev){
@@ -2085,6 +2701,13 @@
     importClassRoster:importClassRoster, loadDemoRoster:loadDemoRoster, parseRosterText:parseRosterText,
     publishSignin:publishSignin, closeSignin:closeSignin, openSigninModal:openSigninModal,
     closeSigninModal:closeSigninModal, submitSignin:submitSignin, maybeShowSigninModal:maybeShowSigninModal,
+    manualSignin:manualSignin, publishSignout:publishSignout, closeSignout:closeSignout,
+    submitSignout:submitSignout, attendanceSummary:attendanceSummary,
+    signinOpen:signinOpen, signoutOpen:signoutOpen,
+    deviceId:deviceId, deviceBinding:deviceBinding,
+    requestDeviceChange:requestDeviceChange, requestDeviceChangeFor:requestDeviceChangeFor,
+    approveDeviceChange:approveDeviceChange, rejectDeviceChange:rejectDeviceChange,
+    pendingDeviceRequests:pendingDeviceRequests,
     buildPatch:buildPatch,
     downloadPatch:downloadPatch, renderPatch:renderPatch, refreshAll:refreshAll,
     toggleAIBubble:toggleAIBubble, onChapter:onChapter, openDanmakuPanel:openDanmakuPanel,
