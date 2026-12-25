@@ -68,7 +68,21 @@ global.sessionStorage = {
 };
 global.window = global;
 global.addEventListener = function(t,f){ (listeners[t] = listeners[t] || []).push(f); };
-global.navigator = { userAgent: "node" };
+/* 模拟浏览器定位：GEO.lat/lng 可在用例中移动学生位置，GEO.mode="fail" 模拟拒绝授权 */
+var GEO = { lat: 30.2741, lng: 120.1551, acc: 12, mode: "ok" };
+/* Node 21+ 内置 navigator 为只读访问器，须用 defineProperty 覆盖 */
+Object.defineProperty(global, "navigator", {
+  configurable: true, writable: true,
+  value: {
+    userAgent: "node",
+    geolocation: {
+      getCurrentPosition: function(ok, err){
+        if(GEO.mode === "fail"){ if(err) err({ code:1, message:"denied" }); return; }
+        ok({ coords:{ latitude:GEO.lat, longitude:GEO.lng, accuracy:GEO.acc } });
+      }
+    }
+  }
+});
 global.location = { hash: "", href: "file:///demo" };
 if (typeof global.TextEncoder === "undefined") global.TextEncoder = require("util").TextEncoder;
 global.fetch = function(){ return Promise.reject(new Error("offline")); };
@@ -283,11 +297,12 @@ assert("学生同样可打开我的班级（权限互斥已修复）", (function
 })());
 assert("教师粘贴 CSV 导入课程名单并同步 ClassFlow 名单", (function(){
   if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
-  setField("isdRosterText", "序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,图书馆学\n3,2503408011,周敏,档案学");
+  setField("isdRosterText", "序号,学号,姓名,专业\n1,2503408001,张三,信息资源管理\n2,2503408002,李四,图书馆学\n3,2503408011,周敏,档案学\n4,2503408005,孙七,数据科学");
   if(!C.importClassRoster()) return false;
   var ms = C._state().classes["ISAD-2026"].members || [];
   var roster = global.ClassFlow.getRoster();
-  return ms.length >= 3 && roster.学生.some(function(s){ return String(s.学号) === "2503408011"; });
+  return ms.length >= 3 && roster.学生.some(function(s){ return String(s.学号) === "2503408011"; }) &&
+    C._state().rosterSource === "teacher";
 })());
 assert("教师点击学生姓名可提前登记请假并更新出勤统计", (function(){
   if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
@@ -318,6 +333,104 @@ assert("入仓补丁包含课堂签到记录且不含明文动态密码", (funct
   var txt = JSON.stringify(p);
   return p.课堂签到.length > 0 && txt.indexOf(SIGN_CODE) < 0 &&
     Object.keys(p.课堂签到[0].签到记录 || {}).length > 0;
+})());
+
+/* ===== v1.8 新增：教师导入名单为唯一准入依据 / 动态密码 + 同位置核验签到 ===== */
+function loginNamed(name, sid, code){
+  C._state().identity = null;
+  C.pickRole("student");
+  setField("isdName", name); setField("isdSid", sid); setField("isdClassCode", code || "ISAD-2026");
+  return C.submitIdentity();
+}
+assert("教师导入的名单覆盖本班成员，并标记为唯一准入依据", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var st = C._state();
+  var body = document.getElementById("isdClassBody").innerHTML;
+  return st.rosterSource === "teacher" && !!st.rosterAt && st.roster.length === 4 &&
+    st.classes["ISAD-2026"].members.length === 4 &&
+    body.indexOf("已由教师导入") > -1 && body.indexOf("导入并覆盖本班名单") > -1;
+})());
+assert("名单外学生即使学号格式正确也被拒绝进入班级", (function(){
+  C._state().identity = null;
+  C.pickRole("student");
+  setField("isdName", "王小予"); setField("isdSid", "2503408007"); setField("isdClassCode", "ISAD-2026");
+  var rejected = C.submitIdentity() === false;
+  var err = document.getElementById("isdAuthError").textContent;
+  return rejected && err.indexOf("不在教师导入的课程名单中") > -1 && C._state().identity === null;
+})());
+assert("学号在名单中但姓名不一致同样核验失败", (function(){
+  setField("isdName", "张三丰"); setField("isdSid", "2503408001");
+  var rejected = C.submitIdentity() === false;
+  var err = document.getElementById("isdAuthError").textContent;
+  return rejected && err.indexOf("姓名与课程名单不一致") > -1;
+})());
+assert("签到任务记录位置核验参数、教师机锚点与学生实测距离", (function(){
+  if(!loginTeacher()) return false;
+  var t = C._state().signin["ISAD-2026"];
+  var rec = t && t.records ? t.records["2503408001"] : null;
+  C.openPanel("isdClassPanel");
+  var body = document.getElementById("isdClassBody").innerHTML;
+  return !!(t && t.locOn === true && t.radius === 80 && t.anchor &&
+    Math.abs(t.anchor.lat - 30.2741) < 0.0002 && Math.abs(t.anchor.lng - 120.1551) < 0.0002 &&
+    rec && rec.locOk === true && rec.distance === 0 && rec.method === "动态密码+同位置核验" &&
+    body.indexOf("位置核验") > -1 && body.indexOf("教室锚点") > -1);
+})());
+assert("同位置核验：学生距教室超出半径时签到被拒绝", (function(){
+  if(!loginNamed("周敏", "2503408011", "ISAD-2026")) return false;
+  GEO.lat = 30.2791;   /* 向北约 556 米，超出 80 米半径 */
+  if(!C.openSigninModal()) return false;
+  setField("isdSignInput", SIGN_CODE);
+  var res = C.submitSignin();
+  var err = document.getElementById("isdSignError").textContent;
+  var rec = C._state().signin["ISAD-2026"].records["2503408011"];
+  return res === false && !rec && err.indexOf("位置核验未通过") > -1 &&
+    document.getElementById("isdSignLocText").textContent.indexOf("超出") > -1;
+})());
+assert("同位置核验：学生在教室半径内可完成签到并记录距离", (function(){
+  GEO.lat = 30.2742;   /* 距教师机约 11 米 */
+  if(!loginNamed("孙七", "2503408005", "ISAD-2026")) return false;
+  if(!C.openSigninModal()) return false;
+  setField("isdSignInput", SIGN_CODE);
+  var res = C.submitSignin();
+  var rec = C._state().signin["ISAD-2026"].records["2503408005"];
+  return res === true && !!rec && rec.locOk === true && rec.distance >= 8 && rec.distance <= 20 &&
+    C._state().signin["ISAD-2026"].records["2503408011"] === undefined;
+})());
+assert("教师取消勾选同位置核验可降级为仅密码签到，远端学生也能签", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var cb = document.getElementById("isdSignLocOn");
+  cb.checked = false;
+  if(!C.publishSignin()) return false;
+  var t = C._state().signin["ISAD-2026"];
+  var newCode = t.code;
+  if(t.locOn !== false || t.anchor !== null || !/^\d{4}$/.test(newCode)) return false;
+  GEO.lat = 30.2891;   /* 远端约 1.7 公里 */
+  if(!loginNamed("周敏", "2503408011", "ISAD-2026")) return false;
+  if(!C.openSigninModal()) return false;
+  setField("isdSignInput", newCode);
+  var res = C.submitSignin();
+  var rec = C._state().signin["ISAD-2026"].records["2503408011"];
+  return res === true && !!rec && rec.locOk === false && rec.method === "仅动态密码" &&
+    document.getElementById("isdSignLocBox").hidden === true;
+})());
+assert("教师机定位失败时阻断位置核验签到发布并提示原因", (function(){
+  if(!loginTeacher() || !C.openPanel("isdClassPanel")) return false;
+  var before = C._state().signin["ISAD-2026"].code;
+  document.getElementById("isdSignLocOn").checked = true;
+  GEO.mode = "fail";
+  var res = C.publishSignin();
+  GEO.mode = "ok";
+  var err = document.getElementById("isdSignLocError").textContent;
+  return res === false && err.indexOf("无法获取教师机位置") > -1 &&
+    C._state().signin["ISAD-2026"].code === before;
+})());
+assert("入仓补丁含名单来源、位置核验参数与签到距离，且仍不含明文密码", (function(){
+  var p = C.buildPatch();
+  var sign = p.课堂签到[0] || {};
+  var rec = (sign.签到记录 || {})["2503408001"] || {};
+  return p.名单来源 === "教师导入" && !!p.名单导入时间 &&
+    typeof sign.位置核验 === "string" && rec.locOk === true && rec.distance === 0 &&
+    JSON.stringify(p).indexOf(SIGN_CODE) < 0;
 })());
 
 /* ===== v1.6 新增：状态分层 / 双端同步底座 / 弹幕署名 / 活跃度 / 现场发题 / 上课下课 ===== */
