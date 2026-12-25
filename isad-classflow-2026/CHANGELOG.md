@@ -2,6 +2,17 @@
 
 > 项目：ClassFlow 优化与完善（学号 2503408007 王小予）　格式：日期 + 类型 + 改动 + 验证
 
+## [2.0.1] - 2026-12-25
+
+### fix 左下「学习工具 / 教师工作台」菜单被顶出屏幕、点开后关不掉
+
+- **现象（用户反馈）**：点一下「学习工具」后菜单被上面遮住、也关不掉。
+- **根因**：菜单在按钮**上方**展开却没有高度上限。教师端共 18 条（4 条通用 + 8 条班级 + 6 条直播层注入）实测高 **844px**，`bottom:86px` 固定后整块从 `y=-30` 起向上顶出视口，把切换按钮自己挤出屏幕（`top=-92`），于是既看不到按钮也点不到；层级上 dock `9350` 还低于快捷栏 `9400`，露出的顶部条目会被快捷栏盖住，无法点击。
+- **修复**：
+  - `classflow-classroom.css`：条目改 `order:-1` 排在按钮上方并 `max-height:calc(100vh - 176px); overflow-y:auto`（内部滚动、细滚动条、`overscroll-behavior:contain`）；dock 层级 `9350 → 9950`（高于快捷栏 9400，仍低于面板 9989 / 身份遮罩 9990 / 弹窗 10020），菜单展开时不再被快捷栏挡住；补 `.isd-dock-items>div[hidden]{display:none!important}`，避免新增的 `display:flex` 把按角色隐藏的分组（游客/学生/教师）全部显示出来。
+  - `classflow-classroom.js`：新增 `closeDock()` 并导出；`toggleDock()` 同步 `aria-expanded` 并在展开时回到顶部；点菜单内任意条目、点菜单外空白、按 `Esc`、打开任意面板都会自动收起（捕获阶段委派监听 + 原有 Esc 处理扩展）。
+- **验证**：真实 Chrome（CDP，`Network.setCacheDisabled`）20/20（`tests/browser-verify-dock.txt`、`tests/browser-verify-dock.js`）：教师端 1440×900 与 1280×620 按钮均在视口内、菜单 `top=28/28` 不被上沿截断、条目全在滚动容器内且逐条命中测试通过（无被快捷栏遮挡）、点条目后菜单收起并打开面板、点外/`Esc`/点按钮均可收起；游客 1080×720 同测。回归 `node tests/demo-harness.js` 80/80、`node tests/run-tests.js` 30/30。
+
 ## [2.0.0] - 2026-12-25
 
 ### feat Canvas 弹幕引擎（0.5×–3.0× 调速 / 同屏 500 并发）+ 共识口径弹幕活跃度 + 设备一机一号 + 签到限时与线下补签 + 免密签退 + 出勤总览
