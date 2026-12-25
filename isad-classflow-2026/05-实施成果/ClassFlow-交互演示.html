@@ -567,6 +567,24 @@ body.cf-lock{overflow:hidden}
   font-size:17px;line-height:1.3;cursor:pointer;transition:background .15s,transform .15s}
 .cf-dm-emoji-btn:hover{background:#F1EEE8;transform:translateY(-2px)}
 
+/* v2.0 弹幕 Canvas 引擎：覆盖层 + 全屏画布 */
+.cf-danmaku{position:fixed;inset:0;overflow:hidden;pointer-events:none;z-index:9300}
+.cf-danmaku[hidden]{display:none!important}
+.cf-danmaku .cf-dm-canvas{position:absolute;left:0;top:0;width:100%;height:100%;pointer-events:none;display:block}
+/* 速度调节与并发压测 */
+.cf-dm-speed{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin:10px 0 4px;padding:10px 12px;
+  border:1px solid #E0DAD0;border-radius:12px;background:#F8F5EE}
+.cf-dm-speed>span:first-child{font-size:13px;font-weight:800;color:#5A7578;white-space:nowrap}
+.cf-dm-speed input[type=range]{flex:1;min-width:120px;accent-color:#6E878E;cursor:pointer}
+.cf-dm-speed b{font-size:13px;color:#2F4F58;white-space:nowrap;min-width:96px}
+.cf-dm-presets{display:inline-flex;gap:5px}
+.cf-dm-presets button{border:1px solid #D8D2C6;background:#FCFAF7;color:#4E5B5F;border-radius:999px;
+  padding:3px 10px;font:inherit;font-size:12.5px;font-weight:700;cursor:pointer}
+.cf-dm-presets button:hover{border-color:#6E878E;background:rgba(143,175,166,.18)}
+.cf-dm-burst{border:0;background:#6E878E;color:#fff;border-radius:999px;padding:5px 12px;
+  font:inherit;font-size:12.5px;font-weight:700;cursor:pointer;white-space:nowrap}
+.cf-dm-burst:hover{filter:brightness(1.07)}
+
 </style>
 <style>
 
@@ -1360,7 +1378,54 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
 .isd-task-countdown b{font-size:24px;font-family:ui-monospace,Consolas,monospace;letter-spacing:2px;color:#8B5E3C}
 .isd-count-line{margin-top:8px;font-size:13px;color:#6E6A63}
 .isd-count-line b{color:#8B5E3C;font-size:15px}
-@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner{display:none!important}}
+/* ===== v2.0：设备绑定 / 签到窗口 / 签退 / 出勤总览 ===== */
+.isd-device-req{margin-top:14px;padding:12px 14px;border-radius:14px;background:#F6F1E7;border:1px solid #DDD2BE}
+.isd-device-req[hidden]{display:none!important}
+.isd-device-req b{display:block;font-size:15px;color:#6A5427;margin-bottom:4px}
+.isd-device-req p{margin:4px 0 8px;font-size:13.5px;line-height:1.65;color:#5E5443}
+.isd-device-req textarea{width:100%;min-height:70px;border:1px solid #D8CDB8;border-radius:10px;padding:9px 11px;
+  font:inherit;font-size:14px;background:#fff;color:#3F4A4E;resize:vertical}
+.isd-device-req-state{margin:6px 0 0;font-size:13px;color:#8A5A2B;font-weight:700}
+.isd-device-req-state:empty{display:none}
+.isd-device-box{margin:14px 0;padding:12px 14px;border-radius:14px;background:rgba(110,135,142,.08);border:1px solid rgba(110,135,142,.28)}
+.isd-device-box>b{display:block;font-size:15px;color:#3F5B60;margin-bottom:6px}
+.isd-device-req-row{display:flex;gap:10px;justify-content:space-between;align-items:flex-start;flex-wrap:wrap;
+  padding:10px 12px;border-radius:11px;background:#FCFAF7;border:1px solid #E0DAD0;margin-top:8px;font-size:14px}
+.isd-device-req-row small{display:block;font-size:12px;color:#87827A;margin-top:2px}
+.isd-device-req-row .isd-reason{margin:5px 0 0;color:#8B3A2B;font-size:13.5px;font-weight:700}
+.isd-device-req-row .acts{display:flex;gap:6px;flex-wrap:wrap}
+.isd-device-req-row button{border:0;border-radius:9px;padding:8px 12px;font:inherit;font-size:13px;font-weight:700;
+  background:#6E878E;color:#fff;cursor:pointer}
+.isd-device-req-row button.ghost{background:rgba(110,135,142,.16);color:#5A7578}
+.isd-bind-list{margin-top:8px;display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.isd-bind-list small{font-size:12px;color:#7A756D}
+.isd-bind-chip{font-size:12px;padding:3px 9px;border-radius:999px;background:#F1EEE8;border:1px solid #E0DAD0;color:#5A7578}
+.isd-att-overview{margin:14px 0;padding:14px 16px;border-radius:16px;background:linear-gradient(160deg,#F7F4EC,#EEF4F1);
+  border:1px solid #D9DDD3}
+.isd-att-overview>b{display:block;font-size:17px;color:#2F4F58;letter-spacing:.5px}
+.isd-att-overview .isd-stat-row{margin:10px 0 8px}
+.isd-att-overview .isd-stat-row span{background:rgba(255,255,255,.75)}
+.isd-att-table td{font-size:13px;line-height:1.5}
+.isd-att-table td small{display:block;font-size:11.5px;color:#87827A}
+.isd-att-row .signfix{border:0;border-radius:8px;padding:5px 10px;font:inherit;font-size:12.5px;font-weight:800;
+  background:#BFA570;color:#fff;cursor:pointer}
+.isd-att-row .signfix:hover{filter:brightness(1.06)}
+.isd-sign-window{margin:0 0 12px;padding:9px 13px;border-radius:11px;background:rgba(191,165,112,.16);
+  border:1px solid rgba(191,165,112,.42);color:#6A5427;font-size:14px;font-weight:700}
+.isd-sign-window b{font-family:ui-monospace,Consolas,monospace;font-size:20px;letter-spacing:1px;color:#8B3A3C}
+.isd-signout-banner{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);z-index:9600;
+  display:flex;align-items:center;gap:14px;max-width:min(720px,calc(100vw - 32px));
+  padding:12px 18px;border-radius:999px;background:#3F5B60;color:#F6F2EA;
+  box-shadow:0 16px 40px rgba(40,50,52,.32);font-size:15px;font-weight:700;line-height:1.4}
+.isd-signout-banner[hidden]{display:none!important}
+.isd-signout-banner b{font-family:ui-monospace,Consolas,monospace;color:#F2D9A6}
+.isd-signout-banner button{flex:0 0 auto;border:0;border-radius:999px;padding:9px 18px;font:inherit;font-size:14px;
+  font-weight:800;background:#F2D9A6;color:#3F4A4E;cursor:pointer}
+.isd-signout-banner button:hover{filter:brightness(1.04)}
+.isd-dm-row .tag{flex:0 0 auto;font-size:11.5px;padding:2px 8px;border-radius:999px;white-space:nowrap}
+.isd-dm-row .tag.ok{background:rgba(126,154,128,.2);color:#46684A}
+.isd-dm-row .tag.muted{background:rgba(110,135,142,.14);color:#6E878E}
+@media print{.isd-auth,.isd-modal,.isd-dock,.isd-panel,.isd-chip,.isd-font,.cf-toast,.isd-lesson-banner,.isd-signout-banner{display:none!important}}
 
 </style>
 <style>
@@ -2437,6 +2502,7 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     danmakuOn: false,
     danmakuTimer: null,
     dmColor: "#2F4F58",
+    dmSpeed: 1,
     dmEmojis: ["👍","🎉","💡","📝","❓","✨","😊","🤔","🔥","✅","❤️","📌","👏","🌟","📚","🚀"],
     dmPalette: [
       {v:"#2F4F58",n:"雾蓝墨"},{v:"#5A4A63",n:"紫灰"},{v:"#7D4E49",n:"豆沙"},
@@ -2448,6 +2514,12 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     live: {dmStop:null, qStop:null, lastDm:0, lastQ:0, currentQ:0, dmList:[],
            seenDm:Object.create(null), seenQ:Object.create(null), degraded:false, visHandler:null}
   };
+
+  var DM_SPEED_KEY = "isad_classflow_dm_speed_v1";
+  try {
+    var __dmSp = parseFloat(localStorage.getItem(DM_SPEED_KEY));
+    if(__dmSp >= 0.5 && __dmSp <= 3) state.dmSpeed = Math.round(__dmSp * 10) / 10;
+  } catch(e){}
 
   function cloud(){ return window.ClassFlowCloud || null; }
 
@@ -3589,35 +3661,291 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     if(window.ISADLive && window.ISADLive.sendDanmaku) return window.ISADLive.sendDanmaku(text, color);
     return shoot(text, color);
   }
-  function shoot(text, color){
-    var layer = byId("cfDanmaku");
-    if(!layer || layer.hidden || !text) return;
-    var item = document.createElement("span");
-    item.className = "cf-danmaku-item";
-    item.textContent = text;
-    item.style.color = color || state.dmColor || "#2F4F58";
-    item.style.top = (6 + Math.random() * 76) + "%";
-    item.style.animationDuration = (10 + Math.random() * 5) + "s";
-    layer.appendChild(item);
-    item.addEventListener("animationend", function(){ item.remove(); });
+  /* ---------------- 弹幕渲染引擎（Canvas 高并发 + 速度调节 + DOM 降级） ----------------
+     设计目标：同时飞行上限 500 条；速度 0.5×–3.0× 可调并记忆；超量进入队列；
+     浏览器无 Canvas 2D（如测试脚本的最小 DOM）时自动降级为逐条 DOM 动画。 */
+  var DM_MAX_ACTIVE = 500;
+  var DM_QUEUE_LIMIT = 2400;
+  var DM_BURST_WORDS = ["需求规格说明书很重要","RAG 先检索再生成","可行性四维度","高内聚低耦合",
+    "RTM 需求追踪矩阵","这道题我会","老师这里再讲一遍","重点已记下","签退也要同位置","太精彩了"];
+  var DM_BURST_COLORS = ["#2F4F58","#5A4A63","#7D4E49","#3E6150","#8A5A2B","#2D3440"];
+  var dmEng = { mode:"idle", layer:null, canvas:null, ctx:null, w:0, h:0, dpr:0,
+    active:[], queue:[], raf:0, lastTs:0, lanes:0, laneH:30, laneTop:0, laneTail:null,
+    spawned:0, peak:0, dropped:0, drawn:0, domActive:0 };
+
+  function dmSpeedLabel(v){
+    v = Number(v);
+    if(v < 0.85) return "慢速";
+    if(v < 1.25) return "标准";
+    if(v < 1.9) return "快速";
+    return "极速";
   }
-  function toggleDanmaku(btn){
-    state.danmakuOn = !state.danmakuOn;
+  function setDanmakuSpeed(v){
+    v = Number(v);
+    if(!isFinite(v)) return false;
+    v = Math.max(0.5, Math.min(3, Math.round(v * 10) / 10));
+    state.dmSpeed = v;
+    try { localStorage.setItem(DM_SPEED_KEY, String(v)); } catch(e){}
+    try {
+      var r = byId("cfDmSpeed");
+      if(r && Math.abs(Number(r.value) - v) > 0.001) r.value = String(v);
+      var t = byId("cfDmSpeedText");
+      if(t) t.textContent = v.toFixed(1) + "×（" + dmSpeedLabel(v) + "）";
+    } catch(e){}
+    return true;
+  }
+  function getDanmakuSpeed(){ return state.dmSpeed; }
+
+  function dmEnsureLayer(){
     var layer = byId("cfDanmaku");
     if(!layer){
       layer = document.createElement("div");
       layer.id = "cfDanmaku";
       layer.className = "cf-danmaku";
-      layer.hidden = true;
       layer.setAttribute("aria-hidden", "true");
       document.body.appendChild(layer);
     }
+    dmEng.layer = layer;
+    return layer;
+  }
+  function dmResize(){
+    var cv = dmEng.canvas, ctx = dmEng.ctx;
+    if(!cv || !ctx) return;
+    var w = Math.max(320, Number(window.innerWidth) || 1280);
+    var h = Math.max(240, Number(window.innerHeight) || 720);
+    var dpr = Math.min(2, Number(window.devicePixelRatio) || 1);
+    if(dmEng.w === w && dmEng.h === h && dmEng.dpr === dpr) return;
+    dmEng.w = w; dmEng.h = h; dmEng.dpr = dpr;
+    cv.width = Math.round(w * dpr);
+    cv.height = Math.round(h * dpr);
+    try { cv.style.width = w + "px"; cv.style.height = h + "px"; } catch(e){}
+    try { ctx.setTransform(dpr, 0, 0, dpr, 0, 0); } catch(e){}
+  }
+  function dmSetupCanvas(){
+    if(dmEng.ctx) { dmResize(); return dmEng.ctx; }
+    var layer = dmEnsureLayer(), cv = null, ctx = null;
+    try {
+      cv = document.createElement("canvas");
+      cv.className = "cf-dm-canvas";
+      if(cv && typeof cv.getContext === "function"){
+        ctx = cv.getContext("2d");
+        if(ctx){ layer.innerHTML = ""; layer.appendChild(cv); }
+      }
+    } catch(e){ ctx = null; }
+    if(!ctx){ dmEng.mode = "dom"; dmEng.canvas = null; dmEng.ctx = null; return null; }
+    dmEng.canvas = cv; dmEng.ctx = ctx; dmEng.mode = "canvas";
+    dmEng.laneTail = null;
+    dmResize();
+    return ctx;
+  }
+  function dmLaneLayout(){
+    var h = dmEng.h || 720;
+    var pending = dmEng.active.length + dmEng.queue.length;
+    var laneH = pending > 380 ? 20 : (pending > 140 ? 26 : (pending > 50 ? 30 : 34));
+    var top = Math.round(h * 0.06), bottom = Math.round(h * 0.88);
+    var lanes = Math.max(6, Math.floor((bottom - top) / laneH));
+    var span = bottom - top;
+    dmEng.lanes = lanes;
+    dmEng.laneH = span / lanes;
+    dmEng.laneTop = top;
+    if(!dmEng.laneTail || dmEng.laneTail.length !== lanes){
+      var arr = [];
+      for(var i = 0; i < lanes; i++) arr.push(0);
+      dmEng.laneTail = arr;
+    }
+  }
+  function dmMakeBullet(text, color){
+    var ctx = dmEng.ctx;
+    var font = '700 16px "PingFang SC","Microsoft YaHei",system-ui,sans-serif';
+    ctx.font = font;
+    var tw = 0;
+    try { tw = ctx.measureText(text).width; } catch(e){ tw = String(text).length * 16; }
+    var w = Math.ceil(Math.max(28, tw) + 28);
+    var base = (dmEng.w || 1280) / 11;   /* 标准速度约 11 秒横穿整屏 */
+    var spd = base * state.dmSpeed * (0.92 + Math.random() * 0.16);
+    return { text:String(text), color:color || "#2F4F58", font:font, w:w, h:28, padX:14,
+      x:dmEng.w + 8, y:0, lane:0, v:spd };
+  }
+  function dmSpawnNext(){
+    dmLaneLayout();
+    var w = dmEng.w || 1280, lanes = dmEng.lanes || 8, gap = 34;
+    var startX = w + 8;
+    while(dmEng.queue.length && dmEng.active.length < DM_MAX_ACTIVE){
+      var head = dmEng.queue[0];
+      var b = dmMakeBullet(head.text, head.color);
+      /* 选轨：优先选尾部已让出间距的轨道；否则选最不拥挤的轨道（高并发时允许同轨重叠） */
+      var best = -1, bestTail = Infinity;
+      for(var i = 0; i < lanes; i++){
+        var tail = dmEng.laneTail[i] || 0;
+        if(tail <= startX - gap && best < 0){ best = i; break; }
+        if(tail < bestTail){ best = i; bestTail = tail; }
+      }
+      if(best < 0) best = 0;
+      b.lane = best;
+      b.y = dmEng.laneTop + best * dmEng.laneH + Math.max(0, (dmEng.laneH - b.h) / 2);
+      dmEng.laneTail[best] = b.x + b.w;
+      dmEng.queue.shift();
+      dmEng.active.push(b);
+      dmEng.spawned++;
+    }
+    if(dmEng.active.length > dmEng.peak) dmEng.peak = dmEng.active.length;
+  }
+  function dmDrawFrame(){
+    var ctx = dmEng.ctx;
+    if(!ctx) return;
+    ctx.clearRect(0, 0, dmEng.w, dmEng.h);
+    for(var i = 0; i < dmEng.active.length; i++){
+      var b = dmEng.active[i];
+      var x = b.x, y = b.y, w = b.w, h = b.h, r = h / 2;
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.lineTo(x + w - r, y);
+      ctx.quadraticCurveTo(x + w, y, x + w, y + r);
+      ctx.lineTo(x + w, y + h - r);
+      ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
+      ctx.lineTo(x + r, y + h);
+      ctx.quadraticCurveTo(x, y + h, x, y + h - r);
+      ctx.lineTo(x, y + r);
+      ctx.quadraticCurveTo(x, y, x + r, y);
+      ctx.closePath();
+      ctx.fillStyle = "rgba(252,250,247,0.94)";
+      ctx.fill();
+      ctx.lineWidth = 1;
+      ctx.strokeStyle = "rgba(110,135,142,0.45)";
+      ctx.stroke();
+      ctx.font = b.font;
+      ctx.textBaseline = "middle";
+      ctx.fillStyle = b.color;
+      ctx.fillText(b.text, x + b.padX, y + h / 2 + 1);
+      dmEng.drawn++;
+    }
+  }
+  function dmRequestFrame(){
+    var raf = window.requestAnimationFrame;
+    if(typeof raf === "function") return raf(dmTick);
+    try { return setTimeout(function(){ dmTick(Date.now()); }, 16); } catch(e){ return 0; }
+  }
+  function dmCancelFrame(){
+    var caf = window.cancelAnimationFrame;
+    if(dmEng.raf && typeof caf === "function"){ try { caf(dmEng.raf); } catch(e){} }
+    dmEng.raf = 0;
+  }
+  function dmTick(ts){
+    if(!dmEng.ctx || !state.danmakuOn){ dmEng.raf = 0; return; }
+    ts = Number(ts) || Date.now();
+    if(!dmEng.lastTs) dmEng.lastTs = ts;
+    var dt = Math.min(0.05, Math.max(0.001, (ts - dmEng.lastTs) / 1000));
+    dmEng.lastTs = ts;
+    dmSpawnNext();
+    var alive = [];
+    for(var i = 0; i < dmEng.active.length; i++){
+      var b = dmEng.active[i];
+      b.x -= b.v * dt;
+      if(b.x + b.w > -4) alive.push(b);
+    }
+    dmEng.active = alive;
+    dmDrawFrame();
+    if(dmEng.active.length || dmEng.queue.length){
+      dmEng.raf = dmRequestFrame();
+    } else {
+      dmEng.raf = 0; dmEng.lastTs = 0;
+      try { dmEng.ctx.clearRect(0, 0, dmEng.w, dmEng.h); } catch(e){}
+    }
+  }
+  function dmShootDom(layer, text, color){
+    if(dmEng.domActive >= DM_MAX_ACTIVE){ dmEng.dropped++; return false; }
+    var item = document.createElement("span");
+    item.className = "cf-danmaku-item";
+    item.textContent = text;
+    item.style.color = color;
+    item.style.top = (6 + Math.random() * 76) + "%";
+    var dur = (10 + Math.random() * 5) / Math.max(0.5, state.dmSpeed);
+    item.style.animationDuration = dur + "s";
+    layer.appendChild(item);
+    dmEng.domActive++; dmEng.spawned++;
+    if(dmEng.domActive > dmEng.peak) dmEng.peak = dmEng.domActive;
+    item.addEventListener("animationend", function(){
+      item.remove();
+      dmEng.domActive = Math.max(0, dmEng.domActive - 1);
+      dmUpdateStatsUi();
+    });
+    return true;
+  }
+  function dmStats(){
+    var canvasMode = !!dmEng.ctx;
+    return { mode: canvasMode ? "canvas" : "dom",
+      active: canvasMode ? dmEng.active.length : dmEng.domActive,
+      queued: dmEng.queue.length, peak: dmEng.peak, spawned: dmEng.spawned,
+      dropped: dmEng.dropped, speed: state.dmSpeed, maxActive: DM_MAX_ACTIVE,
+      lanes: dmEng.lanes || 0, on: !!state.danmakuOn };
+  }
+  function dmUpdateStatsUi(){
+    var n = byId("cfDmStats");
+    if(!n) return;
+    var s = dmStats();
+    var txt = (s.mode === "canvas" ? "Canvas 引擎" : "DOM 降级") + " · 同时飞行 " + s.active +
+      " / " + s.maxActive + " · 排队 " + s.queued + " · 峰值 " + s.peak +
+      " · 速度 " + Number(s.speed).toFixed(1) + "×";
+    try { n.textContent = txt; } catch(e){}
+  }
+  function dmReset(keepCounters){
+    dmCancelFrame();
+    dmEng.active = []; dmEng.queue = []; dmEng.laneTail = null;
+    dmEng.domActive = 0; dmEng.lastTs = 0;
+    if(dmEng.layer) { try { dmEng.layer.innerHTML = ""; } catch(e){} }
+    if(!keepCounters){ dmEng.spawned = 0; dmEng.peak = 0; dmEng.dropped = 0; dmEng.drawn = 0; }
+    dmUpdateStatsUi();
+  }
+  function clearDanmaku(){ dmReset(false); return true; }
+  function shoot(text, color){
+    if(!text) return false;
+    var layer = dmEnsureLayer();
+    if(!state.danmakuOn){ layer.hidden = true; return false; }
+    var c = color || state.dmColor || "#2F4F58";
+    var ctx = dmSetupCanvas();
+    if(ctx){
+      if(dmEng.queue.length >= DM_QUEUE_LIMIT){ dmEng.dropped++; return false; }
+      dmResize();
+      dmEng.queue.push({ text:String(text), color:c });
+      if(!dmEng.raf){ dmEng.lastTs = 0; dmEng.raf = dmRequestFrame(); }
+    } else {
+      dmShootDom(layer, String(text), c);
+    }
+    dmUpdateStatsUi();
+    return true;
+  }
+  /* 并发压测：一次投放 n 条（n ≤ 1000，同时飞行上限 500，超出排队） */
+  function burstDanmaku(n, prefix){
+    n = parseInt(n, 10);
+    if(!(n > 0)) return 0;
+    n = Math.min(1000, n);
+    if(!state.danmakuOn) return 0;
+    var layer = dmEnsureLayer(), ctx = dmSetupCanvas(), pushed = 0, i;
+    for(i = 0; i < n; i++){
+      var text = (prefix || "并发弹幕") + " #" + (i + 1) + " · " + DM_BURST_WORDS[i % DM_BURST_WORDS.length];
+      var color = DM_BURST_COLORS[i % DM_BURST_COLORS.length];
+      if(ctx){
+        if(dmEng.queue.length >= DM_QUEUE_LIMIT){ dmEng.dropped++; continue; }
+        dmEng.queue.push({ text:text, color:color });
+        pushed++;
+      } else if(dmShootDom(layer, text, color)){
+        pushed++;
+      }
+    }
+    if(ctx){ dmResize(); if(!dmEng.raf){ dmEng.lastTs = 0; dmEng.raf = dmRequestFrame(); } }
+    dmUpdateStatsUi();
+    return pushed;
+  }
+  function toggleDanmaku(btn){
+    state.danmakuOn = !state.danmakuOn;
+    var layer = dmEnsureLayer();
     layer.hidden = !state.danmakuOn;
     if(btn){
       btn.classList.toggle("on", state.danmakuOn);
       btn.setAttribute("aria-pressed", String(state.danmakuOn));
     }
     if(state.danmakuOn){
+      dmReset(false);
       shoot("ClassFlow 弹幕已开启");
       state.danmakuTimer = setInterval(function(){
         shoot(SEEDS[Math.floor(Math.random() * SEEDS.length)]);
@@ -3626,7 +3954,7 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     }else{
       clearInterval(state.danmakuTimer);
       state.danmakuTimer = null;
-      layer.innerHTML = "";
+      dmReset(false);
       toast("弹幕已关闭");
     }
   }
@@ -3639,8 +3967,24 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     var emojis = state.dmEmojis.map(function(e){
       return '<button type="button" class="cf-dm-emoji-btn" data-dm-emoji="' + e + '" title="插入 ' + e + '">' + e + '</button>';
     }).join("");
+    var speedBlock =
+      '<div class="cf-dm-speed"><span>弹幕速度</span>' +
+        '<input type="range" id="cfDmSpeed" min="0.5" max="3" step="0.1" value="' + Number(state.dmSpeed).toFixed(1) + '" aria-label="弹幕速度">' +
+        '<b id="cfDmSpeedText">' + Number(state.dmSpeed).toFixed(1) + '×（' + dmSpeedLabel(state.dmSpeed) + '）</b>' +
+        '<span class="cf-dm-presets">' +
+          '<button type="button" data-dm-speed="0.6">慢</button>' +
+          '<button type="button" data-dm-speed="1">标准</button>' +
+          '<button type="button" data-dm-speed="1.8">快</button>' +
+          '<button type="button" data-dm-speed="2.6">极速</button>' +
+        '</span>' +
+        '<button type="button" class="cf-dm-burst" id="cfDmBurst">并发演示 500 条</button>' +
+      '</div>' +
+      '<p class="cf-sub" id="cfDmStats">' +
+        (dmEng.ctx ? 'Canvas 引擎' : 'DOM 降级') + ' · 同时飞行上限 ' + DM_MAX_ACTIVE +
+        ' 条 · 速度 ' + Number(state.dmSpeed).toFixed(1) + '×</p>';
     var body =
-      '<p class="cf-sub">已核验身份发送的弹幕会署名（姓名 + 学号）并计入课堂活跃度，仅本班教师可见统计；未核验身份仅在本机显示。可自选高对比文字颜色与 emoji。</p>' +
+      '<p class="cf-sub">已核验身份发送的弹幕会署名（姓名 + 学号）并记录；<b>只有同一内容达到全班至少 15% 同学发送，才计入弹幕活跃度</b>，统计仅本班教师可见；未核验身份仅在本机显示。可自选高对比文字颜色与 emoji。</p>' +
+      speedBlock +
       '<div class="cf-dm-pick"><span>弹幕颜色</span><div class="cf-dm-color" id="cfDmColor">' + swatches + '</div></div>' +
       '<label class="cf-field"><span>弹幕内容</span><input id="cfDanmakuText" type="text" maxlength="80" placeholder="例如：这道题我选 B，对吗？💡"></label>' +
       '<div class="cf-dm-pick"><span>常用 emoji</span><div class="cf-dm-emoji" id="cfDmEmoji">' + emojis + '</div></div>';
@@ -3662,11 +4006,25 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     }
     var mb = state.modal && state.modal.querySelector(".cf-modal-body");
     if(mb){
+      var speed = byId("cfDmSpeed");
+      if(speed && speed.addEventListener){
+        speed.addEventListener("input", function(){ setDanmakuSpeed(speed.value); });
+      }
+      var burst = byId("cfDmBurst");
+      if(burst && burst.addEventListener){
+        burst.addEventListener("click", function(){
+          var n = burstDanmaku(500, "并发弹幕");
+          toast("已同时投放 " + n + " 条弹幕（上限 " + DM_MAX_ACTIVE + " 条同时飞行）");
+          dmUpdateStatsUi();
+        });
+      }
       mb.addEventListener("click", function(e){
         var t = e && e.target;
         if(!t || !t.getAttribute) return;
         var c = t.getAttribute("data-dm-color");
         if(c){ setDanmakuColor(c); return; }
+        var spd = t.getAttribute("data-dm-speed");
+        if(spd){ setDanmakuSpeed(spd); return; }
         var em = t.getAttribute("data-dm-emoji");
         if(em && f){
           f.value = (f.value + em).slice(0, 80);
@@ -3717,7 +4075,12 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
     getLiveState: function(){ return state.live; },
     setDanmakuColor: setDanmakuColor,
     getDanmakuColor: function(){ return state.dmColor; },
-    shootDanmaku: function(text, color){ shoot(text, color); },
+    setDanmakuSpeed: setDanmakuSpeed,
+    getDanmakuSpeed: getDanmakuSpeed,
+    getDanmakuStats: dmStats,
+    burstDanmaku: burstDanmaku,
+    clearDanmaku: clearDanmaku,
+    shootDanmaku: function(text, color){ return shoot(text, color); },
     openDanmaku: function(){
       if(!state.danmakuOn){
         var btn = null;
@@ -3947,10 +4310,15 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   var MIGRATED_KEY = "isad_classroom_migrated_v17";
   var CHANNEL    = "isad-classflow-v16";
   var SHARED_FIELDS = ["version","classes","roster","rosterSource","rosterAt","attendance","hands","questions",
-    "notices","assignments","submissions","readNotices","signin","danmaku",
-    "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount"];
+    "notices","assignments","submissions","readNotices","signin","signout","danmaku",
+    "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount",
+    "deviceBindings","deviceRequests"];
   var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","quizSource","chapter"];
   var ROSTER_KEY = "isad_classflow_roster_v1";
+  var DEVICE_KEY = "isad_device_id_v20";
+  var SIGNIN_DEFAULT_MIN = 10;      /* 签到窗口默认 10 分钟，教师可自由设置 1–180 分钟 */
+  var SIGNOUT_DEFAULT_MIN = 10;     /* 签退窗口默认 10 分钟，教师可自由设置 1–180 分钟 */
+  var SIGN_MIN_MIN = 1, SIGN_MAX_MIN = 180;
   var COURSE = "信息系统分析与设计";
   var CLASS_NAME = "信息资源管理专业 2024 级 1 班";
   var DEMO_CLASS_CODE = "ISAD-2026";
@@ -3974,6 +4342,144 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   var SEAT_INFO = parseSeat();
   var SEAT_KEY = SEAT_INFO ? SEAT_INFO.key : "";
   function localKey(){ return SEAT_KEY ? LOCAL_KEY + "::" + SEAT_KEY : LOCAL_KEY; }
+
+  /* ---------- 设备绑定：一台设备只能绑定一个学生账号 ----------
+     设备标识存 localStorage（同一浏览器/设备共享，跨标签页稳定），绑定关系存共享课堂数据。
+     换绑必须由学生填写原因提交申请，教师同意后才更新绑定；教师身份不占用学生绑定名额。 */
+  var DEVICE_CACHE = "";
+  var pendingDraft = null;   /* 被拦截的登录意图 { sid, name, classCode }，用于提交更换申请 */
+  function deviceId(){
+    if(DEVICE_CACHE) return DEVICE_CACHE;
+    var v = safeGet(localStorage, DEVICE_KEY);
+    if(!v || !/^DEV-[A-Z0-9]{6,}$/.test(v)){
+      v = "DEV-" + Math.random().toString(36).slice(2, 8).toUpperCase();
+      while(v.length < 10) v += "0";
+      safeSet(localStorage, DEVICE_KEY, v);
+    }
+    DEVICE_CACHE = v;
+    return v;
+  }
+  function deviceBinding(){ return (state.deviceBindings || {})[deviceId()] || null; }
+  function deviceBlocking(sid){
+    var b = deviceBinding();
+    return (b && String(b.sid) !== String(sid)) ? b : null;
+  }
+  function bindDevice(sid, name, cc){
+    if(!state.deviceBindings) state.deviceBindings = {};
+    var d = deviceId(), cur = state.deviceBindings[d];
+    if(cur && String(cur.sid) !== String(sid)) return false;   /* 不允许静默换绑 */
+    if(!cur){
+      state.deviceBindings[d] = { deviceId:d, sid:String(sid), name:name, classCode:cc || "", boundAt:now() };
+    } else if(cc && cur.classCode !== cc){
+      cur.classCode = cc;
+    }
+    return true;
+  }
+  function showDeviceReqBox(on, metaText){
+    var box = el("isdDeviceReqBox");
+    if(box) hidden(box, !on);
+    var meta = el("isdDeviceReqMeta");
+    if(meta && metaText) meta.innerHTML = metaText;
+    var stateEl = el("isdDeviceReqState");
+    if(stateEl && on){
+      var pending = pendingDeviceRequests().filter(function(r){ return r.deviceId === deviceId(); })[0];
+      stateEl.textContent = pending
+        ? ("已提交申请（" + (pending.time || "").slice(11,19) + "），等待教师同意：申请更换为 " +
+           pending.toName + "（" + pending.toSid + "），原因：" + pending.reason)
+        : "";
+    }
+  }
+  function pendingDeviceRequests(){
+    return (state.deviceRequests || []).filter(function(r){ return r && r.status === "pending"; });
+  }
+  function renderDeviceReqBox(){
+    var cur = deviceBinding();
+    if(!cur || !pendingDraft || String(pendingDraft.sid) === String(cur.sid)){
+      showDeviceReqBox(false, "");
+      return;
+    }
+    showDeviceReqBox(true,
+      '当前设备已绑定：<b>' + esc(cur.name) + '（' + esc(cur.sid) + '）</b>　→　申请更换为：<b>' +
+      esc(pendingDraft.name) + '（' + esc(pendingDraft.sid) + '）</b>');
+  }
+  /* 学生提交更换绑定申请（必须有原因）；toSid 必须是课程名单内的学生 */
+  function createDeviceRequest(sid, name, cc, reason){
+    reason = String(reason == null ? "" : reason).trim();
+    if(reason.length < 4){ toast("请填写更换原因（至少 4 个字），说明为什么要更换绑定账号", "warn"); return null; }
+    var cur = deviceBinding();
+    if(!cur){ toast("当前设备尚未绑定账号，无需申请更换", "warn"); return null; }
+    if(String(cur.sid) === String(sid)){ toast("当前设备已绑定该账号，无需更换", "warn"); return null; }
+    if(!state.deviceRequests) state.deviceRequests = [];
+    var exist = state.deviceRequests.filter(function(r){
+      return r.status === "pending" && r.deviceId === deviceId();
+    })[0];
+    if(exist){
+      if(String(exist.toSid) === String(sid)) return exist;
+      exist.status = "superseded"; exist.decidedAt = now(); exist.note = "被同一设备的新申请替代";
+    }
+    var req = { id:uid("dr"), deviceId:deviceId(), fromSid:String(cur.sid), fromName:cur.name,
+      toSid:String(sid), toName:String(name), classCode:cc || DEMO_CLASS_CODE,
+      reason:reason.slice(0, 200), time:now(), status:"pending" };
+    state.deviceRequests.unshift(req);
+    if(state.deviceRequests.length > 80) state.deviceRequests.length = 80;
+    save(); refreshAll();
+    return req;
+  }
+  function requestDeviceChange(reason){
+    if(typeof reason !== "string") reason = val("isdDeviceReason");
+    if(!pendingDraft || !pendingDraft.sid){
+      toast("请先用要更换的学号与姓名点击核验，系统确认本设备已绑定其他账号后再提交申请", "warn");
+      return null;
+    }
+    var req = createDeviceRequest(pendingDraft.sid, pendingDraft.name, pendingDraft.classCode, reason);
+    if(req){
+      toast("更换绑定申请已提交，等待教师同意");
+      pendingDraft = null;
+      renderAuth();
+    }
+    return req;
+  }
+  function requestDeviceChangeFor(sid, name, cc, reason){
+    return createDeviceRequest(sid, name, cc, reason);
+  }
+  function approveDeviceChange(reqId){
+    if(!requireRole("teacher", "审批设备更换申请")) return false;
+    var list = state.deviceRequests || [], req = null, i;
+    for(i = 0; i < list.length; i++){ if(list[i].id === reqId){ req = list[i]; break; } }
+    if(!req || req.status !== "pending"){ toast("该申请不存在或已处理", "warn"); return false; }
+    if(!state.deviceBindings) state.deviceBindings = {};
+    var cur = state.deviceBindings[req.deviceId];
+    if(cur && String(cur.sid) !== String(req.fromSid)){
+      req.status = "invalid"; req.decidedAt = now(); req.note = "设备绑定已变化，申请失效";
+      save(); refreshAll();
+      toast("申请已失效：该设备当前绑定账号与申请时不一致", "warn"); return false;
+    }
+    state.deviceBindings[req.deviceId] = { deviceId:req.deviceId, sid:req.toSid, name:req.toName,
+      classCode:req.classCode || (cur && cur.classCode) || "", boundAt:now(),
+      approvedBy:(state.identity && state.identity.name) || "教师", approvedAt:now(),
+      fromSid:req.fromSid, fromName:req.fromName, reason:req.reason };
+    req.status = "approved"; req.decidedAt = now();
+    req.decidedBy = (state.identity && state.identity.name) || "教师";
+    /* 若本端当前正以旧账号在线（同一设备），立即下线 */
+    if(state.identity && state.identity.role === "student" && String(state.identity.sid) === String(req.fromSid)){
+      state.identity = null; state.draftRole = "student"; state.draftCode = "";
+    }
+    save(); refreshAll();
+    if(window.ISADLive) window.ISADLive.onExternalSync();
+    toast("已同意更换：本设备绑定账号由 " + req.fromName + " 更换为 " + req.toName + "（" + req.toSid + "），请用新账号重新登录");
+    return true;
+  }
+  function rejectDeviceChange(reqId){
+    if(!requireRole("teacher", "审批设备更换申请")) return false;
+    var list = state.deviceRequests || [], req = null, i;
+    for(i = 0; i < list.length; i++){ if(list[i].id === reqId){ req = list[i]; break; } }
+    if(!req || req.status !== "pending"){ toast("该申请不存在或已处理", "warn"); return false; }
+    req.status = "rejected"; req.decidedAt = now();
+    req.decidedBy = (state.identity && state.identity.name) || "教师";
+    save(); refreshAll();
+    toast("已拒绝 " + req.toName + " 的更换绑定申请，本设备原绑定账号保持不变");
+    return true;
+  }
 
   /* 演示名单：学生身份必须经学号 + 实名 + 班级码三重核验；教师身份必须工号 + 口令 */
   var DEMO_STUDENTS = [
@@ -4041,12 +4547,13 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   }
   function fresh(){
     return {
-      version:"1.6", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
+      version:"2.0", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
       classes: makeDefaultClasses(), roster:[], rosterSource:"none", rosterAt:"",
       attendance:{}, hands:[], questions:[],
-      notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
+      notices:[], assignments:[], submissions:[], readNotices:[], signin:{}, signout:{},
       danmaku:[], lesson:null, liveTask:null, taskAnswers:[], sessions:[],
       questionBank:{ ai:[], teacher:[] },
+      deviceBindings:{}, deviceRequests:[],
       quiz:{ idx:0, picked:null, correct:0, answered:0 }, quizSource:"ai", patchCount:0, chapter:0
     };
   }
@@ -4123,6 +4630,17 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       authError("你已不在本班课程名单中，请联系授课教师");
       return true;
     }
+    /* 教师同意设备换绑后，仍以旧账号在线于本设备的会话立即失效 */
+    if(role() === "student"){
+      var db = deviceBinding();
+      if(db && String(db.sid) !== String(state.identity.sid)){
+        var newName = db.name, newSid = db.sid;
+        state.identity = null; state.draftRole = "student"; state.draftCode = "";
+        save(); refreshAll();
+        authError("本设备绑定账号已由教师更换为 " + newName + "（" + newSid + "），请用新账号重新登录");
+        return true;
+      }
+    }
     if(window.ISADLive) window.ISADLive.onExternalSync();
     refreshAll();
     /* 教师发布公告或动态签到密码时，本班学生端实时弹窗 */
@@ -4132,6 +4650,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
   function resetDemo(){
     try { localStorage.removeItem(SHARED_KEY); localStorage.removeItem(LEGACY_KEY);
       sessionStorage.removeItem(localKey()); sessionStorage.removeItem(LOCAL_KEY); } catch(e){}
+    pendingDraft = null;
     state = fresh();
     if(SEAT_INFO) applySeatIdentity(SEAT_INFO);
     save(); refreshAll();
@@ -4257,6 +4776,9 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     }
     var lock = el("isdLockNote");
     if(lock) hidden(lock, !state.identity);
+    var devTag = el("isdDeviceId");
+    if(devTag) devTag.textContent = deviceId();
+    renderDeviceReqBox();
   }
   function pickRole(next){
     if(state.identity){ toast("身份已锁定；学生不可切换为教师，教师退出需再次确认", "warn"); return false; }
@@ -4290,6 +4812,14 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       var realMajor = hit.major || hit.专业 || "未填写";
       var clsObj = state.classes[joinCode];
       if(!clsObj){ return authError("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码"); }
+      /* 一台设备只能绑定一个学生账号；换绑须先提交申请并经教师同意 */
+      var blocked = deviceBlocking(sid);
+      if(blocked){
+        pendingDraft = { sid:sid, name:realName, classCode:joinCode };
+        renderAuth();
+        return authError("本设备已绑定账号 " + blocked.name + "（" + blocked.sid + "）。一台设备仅能绑定一个学生账号；如需更换，请在下方填写更换原因向教师提交申请，教师同意后才生效。");
+      }
+      pendingDraft = null;
       /* 防止同一学号冒充加入多个班级 */
       var other = null;
       for(var ck in state.classes){
@@ -4302,10 +4832,13 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         if(!clsObj.members) clsObj.members = [];
         clsObj.members.push({ sid:sid, name:realName, major:realMajor, joinedAt:now(), status:"正常" });
       }
+      if(!bindDevice(sid, realName, joinCode)){
+        return authError("本设备已绑定账号，更换绑定需教师同意后生效");
+      }
       state.classCode = joinCode;
       state.identity = { role:"student", name:realName, sid:sid, major:realMajor,
         course:clsObj.course || course, className:clsObj.className || className,
-        teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true };
+        teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true, deviceId:deviceId() };
     } else {
       if(/^\d{8,12}$/.test(sid)){
         return authError("学生学号不能进入教师端；请使用工号与教师口令");
@@ -4329,6 +4862,8 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         className:mine.className, teacherName:name, classCode:mine.code, time:now(), locked:true };
     }
     clearAuthError();
+    pendingDraft = null;
+    showDeviceReqBox(false, "");
     state.draftCode = code;
     state.patchCount++;
     save(); renderIdentity(); renderAuth(); refreshAll();
@@ -4394,6 +4929,14 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       state.signin[freshCode] = state.signin[old];
       delete state.signin[old];
     }
+    if(state.signout && state.signout[old]){
+      state.signout[freshCode] = state.signout[old];
+      delete state.signout[old];
+    }
+    Object.keys(state.deviceBindings || {}).forEach(function(k){
+      var b = state.deviceBindings[k];
+      if(b && b.classCode === old) b.classCode = freshCode;
+    });
     state.classCode = freshCode;
     state.identity.classCode = freshCode;
     save(); renderIdentity(); renderClass(); refreshAll();
@@ -4604,26 +5147,96 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       if(task && task.records){
         for(var rsid in task.records){ if(task.records[rsid] && task.records[rsid].locOk) locPass++; }
       }
-      var locNote = task && task.active
+      var signOpenNow = signinOpen(task);
+      var out = signoutTask(c.code);
+      var outOpenNow = signoutOpen(out);
+      var sum = attendanceSummary(c);
+      var locNote = task && signOpenNow
         ? (task.locOn
             ? '位置核验 <b>已开启</b> · 半径 <b>' + (task.radius || 80) + ' 米</b>' +
               (task.anchor ? ' · 教室锚点 ' + Number(task.anchor.lat).toFixed(4) + ', ' + Number(task.anchor.lng).toFixed(4) +
                 '（教师机精度 ±' + (task.anchor.acc || 0) + ' 米）' : '') +
               ' · 位置通过 <b>' + locPass + '</b> 人'
-            : '位置核验 <b>未开启</b>（仅校验动态密码；可结束签到后重新发布并勾选同位置核验）')
+            : '位置核验 <b>未开启</b>（仅校验动态密码；可重新发布并勾选同位置核验）')
         : '';
-      var signBlock = task && task.active
+      var signOptsHtml =
+        '<div class="isd-sign-opts"><label class="isd-check"><input type="checkbox" id="isdSignLocOn"' +
+          ((task ? task.locOn !== false : lastSignOpt.locOn) ? ' checked' : '') + '> 同位置核验（师生需在教室半径内）</label>' +
+          '<label>半径 <input type="number" id="isdSignRadius" min="10" max="1000" step="5" value="' +
+          (task ? (task.radius || 80) : (lastSignOpt.radius || 80)) + '" inputmode="numeric"> 米</label>' +
+          '<label>签到窗口 <input type="number" id="isdSignDuration" min="1" max="180" step="1" value="' +
+          (task ? (task.durationMin || SIGNIN_DEFAULT_MIN) : (lastSignOpt.durationMin || SIGNIN_DEFAULT_MIN)) + '" inputmode="numeric"> 分钟</label></div>' +
+        '<div class="isd-sign-error" id="isdSignLocError" role="alert" hidden></div>';
+      var signBlock = signOpenNow
         ? '<div class="isd-sign-card"><div><span>当前动态签到密码（发给学生，勿外传）</span>' +
           '<b class="isd-sign-code">' + esc(task.code) + '</b>' +
-          '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") + ' · 已签到 <b>' + st.signed +
-          '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）<br>' + locNote + '</small></div>' +
-          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码</button>' +
+          '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") +
+          ' · 签到窗口 <b>' + (task.durationMin || SIGNIN_DEFAULT_MIN) + ' 分钟</b>，剩余 <b id="isdSignLeftT">' + remainText(task.expiresAt) + '</b>' +
+          ' · 已签到 <b>' + st.signed + '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）<br>' + locNote + '</small>' +
+          signOptsHtml + '</div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码 / 重新计时</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.closeSignin()">结束签到</button></div></div>'
-        : '<div class="isd-sign-card idle"><div><span>课堂签到</span><small>尚未发布本节课的动态签到密码。课前可先点学生姓名登记请假，再发布签到；开启「同位置核验」时，教师机与学生机需同处教室半径内（浏览器定位）。</small>' +
-          '<div class="isd-sign-opts"><label class="isd-check"><input type="checkbox" id="isdSignLocOn"' + (lastSignOpt.locOn ? ' checked' : '') + '> 同位置核验（师生需在教室半径内）</label>' +
-          '<label>签到半径 <input type="number" id="isdSignRadius" min="10" max="1000" step="5" value="' + (lastSignOpt.radius || 80) + '" inputmode="numeric"> 米</label></div>' +
-          '<div class="isd-sign-error" id="isdSignLocError" role="alert" hidden></div></div>' +
+        : '<div class="isd-sign-card idle"><div><span>课堂签到 · 限时窗口</span><small>' +
+          (task ? '上一次签到' + (task.closedAt ? '已结束' : '已超时') + '（窗口 ' + (task.durationMin || SIGNIN_DEFAULT_MIN) + ' 分钟），已签到 ' + st.signed + ' 人；未签上的同学请线下找老师，点击下方成员行「补签」修改出勤。'
+            : '尚未发布本节课签到。发布后学生在窗口内（动态密码 + 可选同位置核验）完成签到；超过窗口未签上的同学，可线下找老师由教师点击「补签」修改出勤。') + '</small>' +
+          signOptsHtml + '</div>' +
           '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">发布动态签到密码</button></div></div>';
+      var outBlock = outOpenNow
+        ? '<div class="isd-sign-card"><div><span>课堂签退 · 仅位置核验（免动态密码）</span><small>发布于 ' +
+          esc((out.startAt || "").slice(11,19)) + ' · 签退窗口 <b>' + (out.durationMin || SIGNOUT_DEFAULT_MIN) + ' 分钟</b>，剩余 <b id="isdOutLeftT">' +
+          remainText(out.expiresAt) + '</b> · 已签退 <b>' + sum.signedOut + '</b> / 应到 <b>' + (sum.total - sum.leave) + '</b> · 半径 ' +
+          (out.radius || 80) + ' 米 · 教室锚点 ' + (out.anchor ? Number(out.anchor.lat).toFixed(4) + ', ' + Number(out.anchor.lng).toFixed(4) : '—') + '</small></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignout()">重新发布签退</button>' +
+          '<button type="button" class="ghost" onclick="ISADClassroom.closeSignout()">结束签退</button></div></div>'
+        : '<div class="isd-sign-card idle"><div><span>课堂签退 · 仅位置核验（可选）</span><small>' +
+          (out ? '上一次签退已结束 · 已签退 ' + sum.signedOut + ' 人，出勤总览已更新。' :
+            '课程结束前发布签退：学生只需点击「签退」，<b>位置在教室半径内即可，不需要动态密码</b>。') + '</small>' +
+          '<div class="isd-sign-opts"><label>签退窗口 <input type="number" id="isdOutDuration" min="1" max="180" step="1" value="' +
+          (lastOutOpt.durationMin || SIGNOUT_DEFAULT_MIN) + '" inputmode="numeric"> 分钟</label>' +
+          '<label>签退半径 <input type="number" id="isdOutRadius" min="10" max="1000" step="5" value="' +
+          (lastOutOpt.radius || 80) + '" inputmode="numeric"> 米</label></div>' +
+          '<div class="isd-sign-error" id="isdOutLocError" role="alert" hidden></div></div>' +
+          '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignout()">发布课堂签退</button></div></div>';
+      var attRowsHtml = sum.rows.map(function(r){
+        var sin, sout;
+        if(r.att === "请假" && !r.signin) sin = "请假（免签到）";
+        else if(!r.signin) sin = "未签到";
+        else if(r.signin.manual || r.signin.method === "教师线下补签") sin = esc(clockOf(r.signin.time)) + " · 教师线下补签";
+        else sin = esc(clockOf(r.signin.time)) + (r.signin.distance != null ? " · 距" + esc(r.signin.distance) + "m" : "") +
+          (r.signin.locOk ? " · 位置核验" : "");
+        sout = r.signout ? esc(clockOf(r.signout.time)) + (r.signout.distance != null ? " · 距" + esc(r.signout.distance) + "m" : "") + " · 位置核验通过" : "—";
+        return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td><td>' + sin + '</td><td>' + sout +
+          '</td><td><span class="tag ' + (r.state === "完整出勤" ? "ok" : (r.state === "未签到" ? "warn" : "muted")) + '">' + esc(r.state) + '</span></td></tr>';
+      }).join("");
+      var attBlock =
+        '<div class="isd-att-overview"><b>出勤总览 · 后台实时统计</b>' +
+        '<div class="isd-stat-row"><span>应到 <b>' + sum.total + '</b></span><span>请假 <b>' + sum.leave + '</b></span>' +
+        '<span>已签到 <b>' + sum.signed + '</b>' + (sum.manual ? '（补签 ' + sum.manual + '）' : '') + '</span>' +
+        '<span>未签到 <b>' + sum.unsigned + '</b></span><span>已签退 <b>' + sum.signedOut + '</b></span>' +
+        '<span>完整出勤 <b>' + sum.full + '</b></span><span>缺勤 <b>' + sum.absent + '</b></span></div>' +
+        '<p class="isd-map-key">统计口径：签到 = 动态密码 + 位置核验（或教师线下补签）；签退 = 仅同位置核验、无需密码；' +
+        '完整出勤 = 签到且签退；请假免签到。' +
+        (sum.signoutPublished ? ' 签退已发布，尚未签退 <b>' + sum.unsignedOut + '</b> 人。' : ' 本节课尚未发布签退。') + '</p>' +
+        (sum.rows.length ? '<table class="isd-act-table compact isd-att-table"><thead><tr><th>学生</th><th>签到</th><th>签退</th><th>出勤判定</th></tr></thead><tbody>' +
+          attRowsHtml + '</tbody></table>' : '') + '</div>';
+      var binds = state.deviceBindings || {};
+      var bindKeys = Object.keys(binds);
+      var pendingReqs = pendingDeviceRequests();
+      var devBlock =
+        '<div class="isd-device-box"><b>设备绑定与更换申请（一台设备只能绑定一个学生账号）</b>' +
+        '<p class="isd-map-key">学生用其他账号在本设备登录会被拦截并提示填写更换原因；<b>教师同意后才换绑</b>。本机设备标识 <b>' +
+        esc(deviceId()) + '</b>。</p>' +
+        '<div class="isd-list">' + (pendingReqs.length ? pendingReqs.map(function(r){
+          return '<div class="isd-device-req-row"><div><b>' + esc(r.toName) + '（' + esc(r.toSid) + '）</b> 申请更换本设备绑定账号<br>' +
+            '<small>原绑定：' + esc(r.fromName) + '（' + esc(r.fromSid) + '） · 设备 ' + esc(r.deviceId) + ' · ' + esc(clockOf(r.time)) + '</small>' +
+            '<p class="isd-reason">更换原因：' + esc(r.reason) + '</p></div>' +
+            '<div class="acts"><button type="button" onclick="ISADClassroom.approveDeviceChange(\'' + esc(r.id) + '\')">同意更换</button>' +
+            '<button type="button" class="ghost" onclick="ISADClassroom.rejectDeviceChange(\'' + esc(r.id) + '\')">拒绝</button></div></div>';
+        }).join("") : '<div class="isd-empty">当前没有待审批的设备更换申请</div>') + '</div>' +
+        (bindKeys.length ? '<div class="isd-bind-list"><small>已绑定设备（' + bindKeys.length + '）：</small>' + bindKeys.map(function(k){
+          var b = binds[k];
+          return '<span class="isd-bind-chip">' + esc(k) + ' → ' + esc(b.name) + '（' + esc(b.sid) + '）</span>';
+        }).join("") + '</div>' : '') + '</div>';
       box.innerHTML =
         '<div class="isd-code-card"><span>本班班级码（发给学生加入）</span><b>' + esc(c.code) + '</b>' +
         '<div class="acts"><button type="button" onclick="ISADClassroom.copyClassCode()">复制班级码</button>' +
@@ -4637,51 +5250,88 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
           : '<b>尚未导入课程名单</b>，当前沿用演示名单；导入后教师上传的名单即为唯一准入依据') + '</p>' +
         '<div class="isd-stat-row"><span>正常 <b>' + st.normal + '</b></span><span>请假 <b>' + st.leave +
         '</b></span><span>缺勤 <b>' + st.absent + '</b></span><span>已签到 <b>' + st.signed + '</b></span></div>' +
-        signBlock +
+        signBlock + outBlock + attBlock + devBlock +
         '<div class="isd-roster-import"><b>① 学期开始前导入课程名单（CSV / TXT）</b>' +
         '<p>支持「学号,姓名,专业」或「序号,学号,姓名,专业」，可直接粘贴或上传文件。<b>导入会覆盖本班名单</b>：学生进入班级时填写的学号与姓名必须与名单完全一致；被移出名单的已登录学生会同步失效。</p>' +
         '<textarea id="isdRosterText" placeholder="示例：&#10;序号,学号,姓名,专业&#10;1,2503408001,张三,信息资源管理&#10;2,2503408002,李四,图书馆学"></textarea>' +
         '<div class="acts"><label class="isd-file-btn">选择 CSV/TXT 文件<input type="file" id="isdRosterFile" accept=".csv,.txt"></label>' +
         '<button type="button" onclick="ISADClassroom.importClassRoster()">导入并覆盖本班名单</button>' +
         '<button type="button" class="ghost" onclick="ISADClassroom.loadDemoRoster()">装载演示名单</button></div></div>' +
-        '<p class="isd-map-key">② 课前请假登记：点击下方<b>学生姓名</b>即可快速切换「请假 / 正常」，也可点右侧状态按钮标记缺勤；所有变更同步到「课堂点名」与入仓补丁。</p>' +
+        '<p class="isd-map-key">③ 课前请假 / 出勤修改：点击<b>学生姓名</b>快速切换「请假 / 正常」，右侧按钮可标记缺勤；<b>未赶上签到窗口的同学线下找老师后，点该行「补签」即可修改出勤</b>；所有变更同步到出勤总览、课堂点名与入仓补丁。</p>' +
         '<div class="isd-list">' + (members.length ? members.map(function(m){
           var a = attStatus(m.sid);
           var rec = signRec(c.code, m.sid);
+          var orec = signoutRec(c.code, m.sid);
           var signTag = a === "请假" ? '<span class="tag muted">免签到</span>'
             : (rec ? '<span class="tag ok">已签到 ' + esc((rec.time || "").slice(11,16)) +
-                     (rec.locOk && rec.distance != null ? ' · 距' + esc(rec.distance) + 'm' : '') + '</span>'
+                     (rec.manual || rec.method === "教师线下补签" ? ' · 补签'
+                       : (rec.locOk && rec.distance != null ? ' · 距' + esc(rec.distance) + 'm' : '')) + '</span>'
                    : '<span class="tag warn">未签到</span>');
+          var outTag = orec ? '<span class="tag ok">已签退 ' + esc((orec.time || "").slice(11,16)) + '</span>' : '';
+          var fixBtn = (!rec && a !== "请假")
+            ? '<button type="button" class="signfix" title="学生线下找老师后，教师点此补签修改出勤" onclick="ISADClassroom.manualSignin(\'' + esc(m.sid) + '\')">补签</button>' : '';
           function btn(status, cls){
             return '<button type="button" class="' + cls + (a === status ? ' on' : '') +
               '" onclick="ISADClassroom.setAttendance(\'' + esc(m.sid) + '\',\'' + status + '\')">' + status + '</button>';
           }
           return '<div class="isd-att-row"><span class="nm" title="点击快速登记请假" onclick="ISADClassroom.setAttendance(\'' +
             esc(m.sid) + '\',\'' + (a === "请假" ? "正常" : "请假") + '\')">' + esc(m.name) + '</span>' +
-            '<span class="sid">' + esc(m.sid) + '</span>' + signTag +
+            '<span class="sid">' + esc(m.sid) + '</span>' + signTag + outTag + fixBtn +
             btn("正常","") + btn("请假","leave") + btn("缺勤","absent") + '</div>';
         }).join("") : '<div class="isd-empty">暂无本班学生：请先在上方导入课程名单，或把班级码告诉学生。</div>') + '</div>';
     } else if(role() === "student" && c){
       var taskS = signTask(c.code);
       var recS = signRec(c.code, id.sid);
       var myAtt = attStatus(id.sid);
-      var signMsg = !taskS || !taskS.active ? "当前没有进行中的课堂签到"
-        : (recS ? "签到成功 · " + esc((recS.time || "").slice(11,19)) +
-            (recS.locOk && recS.distance != null ? " · 位置核验通过（距教室约 " + esc(recS.distance) + " 米）"
-              : (recS.method === "仅动态密码" ? " · 仅动态密码" : ""))
-          : (myAtt === "请假" ? "你已登记请假，本次免签到"
-            : (taskS.locOn
-                ? "课堂点名进行中：请输入动态密码，并在教室半径 " + (taskS.radius || 80) + " 米内完成位置核验"
-                : "课堂点名进行中，请输入教师发布的动态密码")));
-      var signBtn = taskS && taskS.active && !recS && myAtt !== "请假"
+      var sOpen = signinOpen(taskS);
+      var signMsg;
+      if(recS){
+        signMsg = "签到成功 · " + esc((recS.time || "").slice(11,19)) +
+          (recS.manual || recS.method === "教师线下补签" ? " · 教师线下补签（已修改出勤）"
+            : (recS.locOk && recS.distance != null ? " · 位置核验通过（距教室约 " + esc(recS.distance) + " 米）"
+              : (recS.method === "仅动态密码" ? " · 仅动态密码" : "")));
+      } else if(!taskS || !taskS.active){
+        signMsg = taskS && taskS.closedAt
+          ? "上一次签到已结束" + (myAtt === "请假" ? "" : "；如未签上，请线下找老师由教师补签修改出勤")
+          : "当前没有进行中的课堂签到";
+      } else if(myAtt === "请假"){
+        signMsg = "你已登记请假，本次免签到";
+      } else if(!sOpen){
+        signMsg = "签到窗口已关闭（发布后 " + (taskS.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟内有效），请线下找老师修改出勤 / 补签";
+      } else {
+        signMsg = "课堂点名进行中 · 窗口剩余 <b id=\"isdStuSignLeft\">" + remainText(taskS.expiresAt) + "</b>（共 " +
+          (taskS.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟）" +
+          (taskS.locOn ? "，请输入动态密码并在教室半径 " + (taskS.radius || 80) + " 米内完成位置核验" : "，请输入教师发布的动态密码");
+      }
+      var signBtn = sOpen && !recS && myAtt !== "请假"
         ? '<button type="button" onclick="ISADClassroom.openSigninModal()">' +
           (taskS.locOn ? '立即签到（密码 + 位置核验）' : '立即签到') + '</button>' : '';
+      /* 签退：只核验位置，不需要动态密码 */
+      var oS = signoutTask(c.code), oRecS = signoutRec(c.code, id.sid), oOpen = signoutOpen(oS);
+      var outMsg, outBtn = '';
+      if(oRecS){
+        outMsg = "签退成功 · " + esc(clockOf(oRecS.time)) + " · 位置核验通过（距教室约 " + esc(oRecS.distance) + " 米）";
+      } else if(!oS){
+        outMsg = "教师尚未发布签退；发布后只需点击「签退」，位置与教室一致即可，无需密码。";
+      } else if(!oOpen){
+        outMsg = "签退窗口已结束" + (myAtt === "请假" ? "（你已登记请假，无需签退）" : "；未签退请线下联系老师");
+      } else if(myAtt === "请假"){
+        outMsg = "你已登记请假，无需签退";
+      } else {
+        outMsg = "签退进行中 · 窗口剩余 <b id=\"isdStuOutLeft\">" + remainText(oS.expiresAt) + "</b>（共 " +
+          (oS.durationMin || SIGNOUT_DEFAULT_MIN) + " 分钟）· 在教室半径 " + (oS.radius || 80) + " 米内点击即可签退（无需动态密码）";
+        outBtn = '<button type="button" id="isdStuSignoutBtn" onclick="ISADClassroom.submitSignout()">立即签退（位置核验）</button>';
+      }
+      var outCard = '<div class="isd-sign-card student"><div><span>课堂签退 · 仅位置核验（免密码）</span><small>' + outMsg + '</small>' +
+        '<div class="isd-sign-loc" id="isdStuSignoutMsg" hidden><span class="isd-loc-dot"></span><span id="isdStuSignoutText"></span></div></div>' +
+        '<div class="acts">' + outBtn + '</div></div>';
       box.innerHTML =
         '<div class="isd-code-card student"><span>你所在的班级</span><b>' + esc(c.code) + '</b>' +
         '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) +
         ' · 已通过课程名单核验</small></div>' +
-        '<div class="isd-sign-card student"><div><span>课堂签到</span><small>' + signMsg + '</small></div>' +
+        '<div class="isd-sign-card student"><div><span>课堂签到 · 动态密码 + 同位置核验</span><small>' + signMsg + '</small></div>' +
         '<div class="acts">' + signBtn + '</div></div>' +
+        outCard +
         '<p class="isd-map-key">加入本班后，你的举手、提问、课堂练习与作业提交都会带上班级码，教师可按班管理；你不能查看或切换其他班级。</p>' +
         '<div class="isd-list">' + ((c.members || []).map(function(m){
           return '<div class="isd-item"><span class="who">' + esc(m.name) + (m.sid === id.sid ? '（我）' : '') +
@@ -5370,9 +6020,62 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     return true;
   }
 
-  /* ---------- 课堂动态密码 + 同位置核验签到 ---------- */
-  var lastSignOpt = { locOn:true, radius:80 };
+  /* ---------- 课堂动态密码 + 同位置核验签到（限时窗口） / 同位置免密码签退 ---------- */
+  var lastSignOpt = { locOn:true, radius:80, durationMin:SIGNIN_DEFAULT_MIN };
+  var lastOutOpt  = { radius:80, durationMin:SIGNOUT_DEFAULT_MIN };
   var liveFix = null;   /* 学生端本次签到弹窗内获取到的位置缓存，不落盘 */
+  function signinOpen(t){
+    if(!t || !t.active) return false;
+    if(t.expiresAt && Date.now() > Number(t.expiresAt)) return false;
+    return true;
+  }
+  function signoutTask(cc){ return (state.signout || {})[cc] || null; }
+  function signoutRec(cc, sid){ var t = signoutTask(cc); return t && t.records ? t.records[sid] : null; }
+  function signoutOpen(t){
+    if(!t || !t.active) return false;
+    if(t.expiresAt && Date.now() > Number(t.expiresAt)) return false;
+    return true;
+  }
+  function remainText(expiresAt){
+    if(!expiresAt) return "--:--";
+    var ms = Number(expiresAt) - Date.now();
+    if(ms <= 0) return "00:00";
+    var s = Math.ceil(ms / 1000), m = Math.floor(s / 60);
+    s = s % 60;
+    return (m < 10 ? "0" : "") + m + ":" + (s < 10 ? "0" : "") + s;
+  }
+  function clockOf(iso){ return (iso || "").slice(11, 19); }
+  /* 出勤总览：签到 / 签退 / 请假 / 补签 / 完整出勤 的实时统计（教师端直接可见） */
+  function attendanceSummary(c){
+    var ms = (c && c.members) || [];
+    var out = { total:ms.length, leave:0, signed:0, manual:0, unsigned:0, signedOut:0,
+      unsignedOut:0, full:0, signOnly:0, outOnly:0, absent:0, signoutPublished:false, rows:[] };
+    var so = c ? signoutTask(c.code) : null;
+    out.signoutPublished = !!(so && so.startAt);
+    out.rows = ms.map(function(m){
+      var a = attStatus(m.sid), rec = signRec(c.code, m.sid), orec = signoutRec(c.code, m.sid);
+      var r = { sid:m.sid, name:m.name, att:a, signin:rec || null, signout:orec || null, state:"" };
+      if(a === "请假"){
+        r.state = "请假"; out.leave++;
+        if(orec) out.signedOut++;
+        return r;
+      }
+      if(rec){
+        out.signed++;
+        if(rec.manual || rec.method === "教师线下补签") out.manual++;
+      } else {
+        out.unsigned++; out.absent++;
+      }
+      if(orec) out.signedOut++;
+      if(rec && orec){ r.state = "完整出勤"; out.full++; }
+      else if(rec){ r.state = out.signoutPublished ? "已签到未签退" : "已签到"; out.signOnly++; }
+      else if(orec){ r.state = "仅签退"; out.outOnly++; }
+      else { r.state = "未签到"; }
+      if(out.signoutPublished && !orec) out.unsignedOut++;
+      return r;
+    });
+    return out;
+  }
   function makeSignCode(){
     return String(1000 + Math.floor(Math.random() * 9000));
   }
@@ -5430,8 +6133,12 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       : (prev ? prev.locOn !== false : true);
     var radEl = el("isdSignRadius");
     var rv = (radEl && radEl.value !== "" && radEl.value != null) ? parseInt(radEl.value, 10) : NaN;
-    if(!(rv >= 10 && rv <= 1000)) rv = (prev && prev.radius) ? prev.radius : 80;
-    return { locOn:!!locOn, radius:rv };
+    if(!(rv >= 10 && rv <= 1000)) rv = (prev && prev.radius) ? prev.radius : (lastSignOpt.radius || 80);
+    var durEl = el("isdSignDuration");
+    var dv = (durEl && durEl.value !== "" && durEl.value != null) ? parseInt(durEl.value, 10) : NaN;
+    if(!(dv >= SIGN_MIN_MIN && dv <= SIGN_MAX_MIN))
+      dv = (prev && prev.durationMin) ? prev.durationMin : (lastSignOpt.durationMin || SIGNIN_DEFAULT_MIN);
+    return { locOn:!!locOn, radius:rv, durationMin:dv };
   }
   function signinInlineError(msg){
     var err = el("isdSignError");
@@ -5450,21 +6157,23 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(!c){ toast("未找到当前班级", "warn"); return false; }
     var prev = signTask(c.code);
     var opt = readSigninOptions(prev);
-    lastSignOpt = { locOn:!!opt.locOn, radius:opt.radius };
+    lastSignOpt = { locOn:!!opt.locOn, radius:opt.radius, durationMin:opt.durationMin };
     var errBox = el("isdSignLocError");
     if(errBox){ errBox.textContent = ""; errBox.hidden = true; }
     function commit(anchor){
       var old = state.signin[c.code];
       if(!state.signin) state.signin = {};
+      var nowMs = Date.now();
       state.signin[c.code] = {
-        code:makeSignCode(), issuedAt:now(), active:true,
+        code:makeSignCode(), issuedAt:now(), issuedAtMs:nowMs, active:true,
+        durationMin:opt.durationMin, expiresAt:nowMs + opt.durationMin * 60000,
         locOn:!!opt.locOn, radius:opt.radius, anchor:anchor || null,
         records:(old && old.records) ? old.records : {}
       };
-      save(); renderClass(); renderAttendance(); renderQuick();
+      save(); refreshAll();
       toast("已发布动态签到密码 " + state.signin[c.code].code +
         (opt.locOn ? "（需在半径 " + opt.radius + " 米内签到）" : "（仅密码签到，未启用位置核验）") +
-        "，本班学生端将收到签到弹窗");
+        "，签到窗口 " + opt.durationMin + " 分钟；超时未签可由教师线下补签");
     }
     if(!opt.locOn){ commit(null); return true; }
     var eb = el("isdSignLocError");
@@ -5487,8 +6196,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(!requireRole("teacher", "结束签到")) return false;
     var c = myClass(), t = c && signTask(c.code);
     if(!t){ toast("当前没有进行中的签到", "warn"); return false; }
-    t.active = false; save(); renderClass(); renderAttendance(); renderQuick();
-    toast("已结束本节课签到"); return true;
+    var wasOpen = signinOpen(t);
+    t.active = false; if(wasOpen) t.closedAt = now();
+    save(); refreshAll();
+    toast(wasOpen ? "已提前结束签到；未签到同学可线下找老师补签" : "本次签到已关闭"); return true;
   }
   function refreshStudentFix(t){
     setSigninLocUi("locating", "正在获取你的位置，需在教室半径 " + (t.radius || 80) + " 米内…");
@@ -5515,6 +6226,11 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(role() !== "student"){ toast("仅本班学生可签到", "warn"); return false; }
     var c = myClass(), t = c && signTask(c.code);
     if(!t || !t.active){ toast("教师尚未发布签到密码", "warn"); return false; }
+    if(!signinOpen(t)){
+      hidden(el("isdSignModal"), true);
+      toast("签到窗口已关闭（发布后 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟内有效），请线下找老师补签", "warn");
+      return false;
+    }
     var id = state.identity;
     if(attStatus(id.sid) === "请假"){ toast("你已登记请假，本次免签到", "warn"); return false; }
     if(signRec(c.code, id.sid)){ toast("你已完成本次签到", "ok"); return false; }
@@ -5525,6 +6241,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var meta = el("isdSignMeta");
     if(meta) meta.textContent = "班级 " + c.code + " · " + (id.name || "学生") + "（" + id.sid + "）· 请输入教师现场公布的动态密码" +
       (t.locOn ? "，并在教室半径 " + (t.radius || 80) + " 米内完成位置核验" : "（本次仅校验密码）");
+    var winEl = el("isdSignModalLeft");
+    if(winEl) winEl.textContent = remainText(t.expiresAt);
+    var winBox = el("isdSignWindow");
+    if(winBox) winBox.textContent = "签到窗口共 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟";
     var locBox = el("isdSignLocBox");
     if(locBox) locBox.hidden = !t.locOn;
     if(t.locOn) refreshStudentFix(t);
@@ -5577,6 +6297,11 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(role() !== "student"){ closeSigninModal(); return false; }
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
     if(!t || !t.active){ closeSigninModal(); toast("签到已结束", "warn"); return false; }
+    if(!signinOpen(t)){
+      closeSigninModal();
+      toast("签到窗口已关闭（超过 " + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟），请线下找老师修改出勤 / 补签", "warn");
+      return false;
+    }
     var code = val("isdSignInput");
     if(code !== t.code){
       var err = el("isdSignError");
@@ -5613,11 +6338,205 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(role() !== "student") return false;
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
     if(!t || !t.active || !id) return false;
+    if(!signinOpen(t)) return false;
     if(attStatus(id.sid) === "请假" || signRec(c.code, id.sid)) return false;
     try { if(sessionStorage.getItem(signinPromptKey(t.code)) === "1") return false; } catch(e){}
     var ok = openSigninModal();
     if(ok) markSigninPrompted(t.code);
     return ok;
+  }
+
+  /* ---------- 线下补签：未在签到窗口内签上的同学，教师可修改出勤 ---------- */
+  function manualSignin(sid){
+    if(!requireRole("teacher", "线下补签")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    sid = String(sid || "");
+    var m = null;
+    (c.members || []).forEach(function(x){ if(x.sid === sid) m = x; });
+    if(!m){ toast("未找到该学生，无法补签", "warn"); return false; }
+    if(!state.signin) state.signin = {};
+    if(!state.signin[c.code]){
+      state.signin[c.code] = { code:"", issuedAt:now(), issuedAtMs:Date.now(), durationMin:SIGNIN_DEFAULT_MIN,
+        expiresAt:0, active:false, closedAt:now(), locOn:false, radius:lastSignOpt.radius || 80,
+        anchor:null, records:{} };
+    }
+    var t = state.signin[c.code];
+    if(!t.records) t.records = {};
+    var teacherName = (state.identity && state.identity.name) || "教师";
+    t.records[sid] = { time:now(), name:m.name, classCode:c.code, locOk:false, manual:true,
+      method:"教师线下补签", operator:teacherName };
+    state.attendance[sid] = { status:"正常", time:now(), operator:teacherName, classCode:c.code, note:"线下补签" };
+    save(); refreshAll();
+    toast("已为 " + m.name + "（" + sid + "）线下补签，出勤统计已更新");
+    return true;
+  }
+
+  /* ---------- 课堂签退：只做同位置核验，不需要动态密码 ---------- */
+  function readSignoutOptions(){
+    var radEl = el("isdOutRadius");
+    var rv = (radEl && radEl.value !== "" && radEl.value != null) ? parseInt(radEl.value, 10) : NaN;
+    if(rv >= 10 && rv <= 1000) lastOutOpt.radius = rv;
+    var durEl = el("isdOutDuration");
+    var dv = (durEl && durEl.value !== "" && durEl.value != null) ? parseInt(durEl.value, 10) : NaN;
+    if(dv >= SIGN_MIN_MIN && dv <= SIGN_MAX_MIN) lastOutOpt.durationMin = dv;
+    return { radius:lastOutOpt.radius || 80, durationMin:lastOutOpt.durationMin || SIGNOUT_DEFAULT_MIN };
+  }
+  function publishSignout(){
+    if(!requireRole("teacher", "发布课堂签退")) return false;
+    var c = myClass();
+    if(!c){ toast("未找到当前班级", "warn"); return false; }
+    var opt = readSignoutOptions();
+    var sn = signTask(c.code);
+    var anchor = (sn && sn.anchor) ? sn.anchor : null;
+    var errBox = el("isdOutLocError");
+    if(errBox){ errBox.textContent = ""; errBox.hidden = true; }
+    function commit(anc){
+      if(!state.signout) state.signout = {};
+      var prev = state.signout[c.code];
+      var nowMs = Date.now();
+      state.signout[c.code] = {
+        active:true, startAt:now(), startAtMs:nowMs, durationMin:opt.durationMin,
+        expiresAt:nowMs + opt.durationMin * 60000, radius:opt.radius,
+        anchor:{ lat:roundCoord(anc.lat), lng:roundCoord(anc.lng), acc:Math.round(anc.acc || 0), at:now() },
+        records:(prev && prev.records) ? prev.records : {},
+        method:"同位置核验（免密码）"
+      };
+      save(); refreshAll();
+      toast("已发布课堂签退：窗口 " + opt.durationMin + " 分钟，学生在半径 " + opt.radius +
+        " 米内点击「签退」即可，无需动态密码");
+    }
+    if(anchor){ commit(anchor); return true; }
+    if(errBox){ errBox.textContent = "正在获取教师机位置作为签退锚点，请在浏览器弹窗中允许定位…"; errBox.hidden = false; }
+    var finished = false, ret = false;
+    locateOnce(function(pos){
+      finished = true; ret = true; commit(pos);
+    }, function(err){
+      finished = true; ret = false;
+      var msg = "无法获取教师机位置（" + err.message + "），签退未发布。请允许浏览器定位后重试，或先成功发布一次同位置签到以复用教室锚点。";
+      var box = el("isdOutLocError");
+      if(box){ box.textContent = msg; box.hidden = false; }
+      toast("位置获取失败，签退未发布", "warn");
+    });
+    return finished ? ret : true;
+  }
+  function closeSignout(){
+    if(!requireRole("teacher", "结束签退")) return false;
+    var c = myClass(), o = c && signoutTask(c.code);
+    if(!o){ toast("当前没有课堂签退", "warn"); return false; }
+    var wasOpen = signoutOpen(o);
+    o.active = false; if(wasOpen) o.closedAt = now();
+    save(); refreshAll();
+    toast(wasOpen ? "签退已结束，班级出勤统计已更新，可在「我的班级」查看出勤总览" : "签退已结束");
+    return true;
+  }
+  function setSignoutUi(cls, text){
+    var box = el("isdStuSignoutMsg");
+    if(!box) return;
+    box.hidden = false;
+    box.className = "isd-sign-loc" + (cls ? " " + cls : "");
+    var txt = el("isdStuSignoutText");
+    if(txt) txt.textContent = text || "";
+  }
+  function submitSignout(){
+    if(role() !== "student"){ toast("仅本班学生可签退", "warn"); return false; }
+    var c = myClass(), id = state.identity, o = c && signoutTask(c.code);
+    if(!o || !o.active){ toast("当前没有进行中的课堂签退", "warn"); return false; }
+    if(!signoutOpen(o)){ toast("签退窗口已结束", "warn"); return false; }
+    if(attStatus(id.sid) === "请假"){ toast("你已登记请假，无需签退", "warn"); return false; }
+    if(signoutRec(c.code, id.sid)){ toast("你已完成本次签退", "ok"); return false; }
+    if(!o.anchor){ toast("教师未设置教室位置锚点，请联系教师重新发布签退", "warn"); return false; }
+    var radius = Number(o.radius) || 80;
+    var btn = el("isdStuSignoutBtn");
+    if(btn){ btn.disabled = true; btn.textContent = "正在核验位置…"; }
+    function resetBtn(){ var b = el("isdStuSignoutBtn"); if(b){ b.disabled = false; b.textContent = "立即签退（位置核验）"; } }
+    var finished = false, result = false;
+    locateOnce(function(pos){
+      finished = true;
+      var d = distanceM(pos, o.anchor);
+      var slack = Math.min(25, Math.max(0, Number(pos.acc) || 0));
+      if(d > radius + slack){
+        resetBtn();
+        var msg = "签退位置核验未通过：你当前距教室约 " + fmtDist(d) + " 米，超出 " + radius + " 米范围，请回到教室后重试";
+        setSignoutUi("fail", msg);
+        toast(msg, "warn");
+        result = false; return;
+      }
+      if(!o.records) o.records = {};
+      o.records[id.sid] = { time:now(), name:id.name, classCode:c.code, locOk:true,
+        distance:Math.round(d), accuracy:Math.round(pos.acc || 0), method:"同位置签退（免密码）" };
+      save(); refreshAll();
+      toast("签退成功：" + id.name + "（" + id.sid + "）· 距教室约 " + fmtDist(d) + " 米");
+      result = true;
+    }, function(err){
+      finished = true; resetBtn();
+      var msg = "签退位置核验失败：" + err.message + "。请允许浏览器定位后重试";
+      setSignoutUi("fail", msg);
+      toast(msg, "warn");
+      result = false;
+    });
+    return finished ? result : true;
+  }
+  function renderSignoutBanner(){
+    var bar = el("isdSignoutBanner");
+    if(!bar) return;
+    if(role() !== "student" || !state.identity){ hidden(bar, true); return; }
+    var c = myClass(), o = c && signoutTask(c.code);
+    if(!o || !signoutOpen(o) || attStatus(state.identity.sid) === "请假" ||
+       signoutRec(c.code, state.identity.sid)){ hidden(bar, true); return; }
+    var html = '<span>● 课堂签退进行中 · 剩余 <b id="isdStuOutBannerLeft">' + remainText(o.expiresAt) +
+      '</b> · 在教室半径 ' + (o.radius || 80) + ' 米内点击即可（无需密码）</span>' +
+      '<button type="button" onclick="ISADClassroom.submitSignout()">立即签退</button>';
+    try { if(bar.innerHTML !== html) bar.innerHTML = html; } catch(e){}
+    hidden(bar, false);
+  }
+  function updateSignClockDom(c){
+    var t = c && signTask(c.code), o = c && signoutTask(c.code);
+    if(t && t.active){
+      var ts = remainText(t.expiresAt);
+      ["isdSignLeftT","isdSignModalLeft","isdStuSignLeft"].forEach(function(id){
+        var n = el(id); if(n) n.textContent = ts;
+      });
+    }
+    if(o && o.active){
+      var os = remainText(o.expiresAt);
+      ["isdOutLeftT","isdStuOutLeft","isdStuOutBannerLeft"].forEach(function(id){
+        var n = el(id); if(n) n.textContent = os;
+      });
+    }
+  }
+  function signClockTick(){
+    var c = myClass();
+    if(!c) return;
+    var changed = false;
+    var t = signTask(c.code);
+    if(t && t.active && t.expiresAt && Date.now() > Number(t.expiresAt)){
+      t.active = false; t.closedAt = now();
+      save();
+      if(role() === "teacher"){
+        refreshAll();
+        toast("签到窗口（" + (t.durationMin || SIGNIN_DEFAULT_MIN) + " 分钟）已到，自动关闭；未签到同学可点「补签」修改出勤");
+      } else {
+        hidden(el("isdSignModal"), true);
+        refreshAll();
+        toast("签到已超时关闭，请线下找老师修改出勤 / 补签", "warn");
+      }
+      changed = true;
+    }
+    var o = signoutTask(c.code);
+    if(o && o.active && o.expiresAt && Date.now() > Number(o.expiresAt)){
+      o.active = false; o.closedAt = now();
+      save();
+      if(role() === "teacher"){
+        refreshAll();
+        toast("签退窗口（" + (o.durationMin || SIGNOUT_DEFAULT_MIN) + " 分钟）已结束，班级出勤统计已生成");
+      } else {
+        refreshAll();
+        toast("签退已截止");
+      }
+      changed = true;
+    }
+    if(!changed) updateSignClockDom(c);
   }
 
   /* ---------- 过程化数据入仓补丁 ---------- */
@@ -5636,8 +6555,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 姓名与教师导入课程名单一致 + 班级码" : "未核验"),
       生成时间: now(),
       字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","弹幕内容与发送时间",
-        "课堂活跃度统计（仅教师可见）","随堂题目作答","上课/下课与每节课考勤活跃归档",
-        "公告","作业提交文件元信息","课堂签到时间","签到位置核验距离与定位精度","课程名单来源与导入时间"],
+        "课堂活跃度统计（仅教师可见；弹幕按全班 ≥15% 同学同内容共识口径计入）","随堂题目作答",
+        "上课/下课与每节课考勤活跃归档","公告","作业提交文件元信息","课堂签到时间（窗口内）",
+        "签到位置核验距离与定位精度","教师线下补签记录","课堂签退时间与位置核验距离（免密码）",
+        "课程名单来源与导入时间","设备绑定与更换申请（原因与审批结果）"],
       名单来源: state.rosterSource === "teacher" ? "教师导入" : (state.rosterSource === "demo" ? "演示名单" : "未导入"),
       名单导入时间: state.rosterAt || "",
       名单: state.roster || [],
@@ -5668,12 +6589,51 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
         for(var ck in (state.signin || {})){
           var t = state.signin[ck];
           out.push({ 班级码:ck, 发布时间:t.issuedAt, 状态:t.active ? "进行中" : "已结束",
+            窗口分钟:t.durationMin || SIGNIN_DEFAULT_MIN, 截止时间:t.expiresAt ? new Date(t.expiresAt).toISOString() : "",
+            关闭时间:t.closedAt || "",
             位置核验:t.locOn ? ("开启（半径 " + (t.radius || 80) + " 米）") : "未开启（仅动态密码）",
             教室锚点:t.anchor ? { 纬度:t.anchor.lat, 经度:t.anchor.lng, 定位精度米:t.anchor.acc } : null,
             签到记录:t.records || {} });   /* 动态密码本身不入仓 */
         }
         return out;
       })(),
+      课堂签退: (function(){
+        var out = [];
+        for(var oc in (state.signout || {})){
+          var o = state.signout[oc];
+          out.push({ 班级码:oc, 发布时间:o.startAt, 状态:o.active ? "进行中" : "已结束",
+            窗口分钟:o.durationMin || SIGNOUT_DEFAULT_MIN, 截止时间:o.expiresAt ? new Date(o.expiresAt).toISOString() : "",
+            关闭时间:o.closedAt || "", 核验方式:"同位置核验（免动态密码）",
+            位置半径米:o.radius || 80,
+            教室锚点:o.anchor ? { 纬度:o.anchor.lat, 经度:o.anchor.lng, 定位精度米:o.anchor.acc } : null,
+            签退记录:o.records || {} });
+        }
+        return out;
+      })(),
+      出勤总览: (function(){
+        var c = (state.identity && state.identity.classCode) ? state.classes[state.identity.classCode] : null;
+        if(!c) return null;
+        var sm = attendanceSummary(c);
+        return { 应到:sm.total, 请假:sm.leave, 已签到:sm.signed, 线下补签:sm.manual, 未签到:sm.unsigned,
+          已签退:sm.signedOut, 完整出勤:sm.full, 已签到未签退:sm.signOnly, 仅签退:sm.outOnly, 缺勤:sm.absent,
+          未签退:sm.unsignedOut, 名单明细:sm.rows.map(function(r){
+            return { 学号:r.sid, 姓名:r.name, 请假:r.att === "请假", 签到时间:r.signin ? r.signin.time : "",
+              签到方式:r.signin ? (r.signin.method || "") : "", 签到距离米:r.signin && r.signin.distance != null ? r.signin.distance : "",
+              签退时间:r.signout ? r.signout.time : "",
+              签退距离米:r.signout && r.signout.distance != null ? r.signout.distance : "", 出勤判定:r.state };
+          }) };
+      })(),
+      设备绑定: Object.keys(state.deviceBindings || {}).map(function(k){
+        var b = state.deviceBindings[k];
+        return { 设备:b.deviceId || k, 绑定学号:b.sid, 绑定姓名:b.name, 绑定时间:b.boundAt,
+          审批教师:b.approvedBy || "", 原绑定学号:b.fromSid || "", 原绑定姓名:b.fromName || "", 更换原因:b.reason || "" };
+      }),
+      设备更换申请: (state.deviceRequests || []).map(function(r){
+        return { 申请编号:r.id, 设备:r.deviceId, 原绑定:r.fromName + "（" + r.fromSid + "）",
+          申请更换为:r.toName + "（" + r.toSid + "）", 更换原因:r.reason, 提交时间:r.time,
+          状态:({pending:"待教师审批",approved:"教师已同意",rejected:"教师已拒绝",invalid:"已失效",superseded:"被新申请替代"})[r.status] || r.status,
+          审批时间:r.decidedAt || "", 审批教师:r.decidedBy || "" };
+      }),
       举手记录: cls(state.hands),
       提问记录: cls(state.questions),
       课堂公告: cls(state.notices),
@@ -5716,6 +6676,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     renderIdentity(); renderHand(); renderAsk(); renderQuestionWall(); renderAttendance();
     renderAuth(); renderQuick(); renderQuiz(); renderAI(); renderClass();
     renderNoticeTeacher(); renderNoticeStudent(); renderAssignTeacher(); renderAssignStudent();
+    renderSignoutBanner();
   }
 
   /* ---------- UI 片段 ---------- */
@@ -5746,8 +6707,15 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
           '<button type="button" onclick="ISADClassroom.submitIdentity()">核验并进入课堂</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">教师退出</button>' +
         '</div>' +
+        '<div class="isd-device-req" id="isdDeviceReqBox" hidden>' +
+          '<b>本设备更换绑定账号申请</b>' +
+          '<p id="isdDeviceReqMeta"></p>' +
+          '<textarea id="isdDeviceReason" maxlength="200" placeholder="请填写更换原因（必填，至少 4 个字）：例如 之前用同学账号登录过，现在换回本人账号"></textarea>' +
+          '<div class="isd-auth-actions"><button type="button" onclick="ISADClassroom.requestDeviceChange()">提交更换绑定申请</button></div>' +
+          '<p class="isd-device-req-state" id="isdDeviceReqState"></p>' +
+        '</div>' +
         '<p class="isd-lock-note" id="isdLockNote" hidden>身份已锁定：学生不可切换身份；教师退出需二次确认。现场演示可用“演示”面板重置。</p>' +
-        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息、名单与定位结果只在本机浏览器比较与留存；真实部署须接入服务端鉴权、名单同步与位置可信校验。</p>' +
+        '<p class="isd-auth-note">设备绑定：本机设备标识 <b id="isdDeviceId">—</b>，一台设备仅能绑定一个学生账号；更换绑定须由学生填写原因提交申请，<b>教师同意后</b>才生效。合规边界：本演示不连接教务系统或生产云端，核验信息、名单与定位结果只在本机浏览器比较与留存；真实部署须接入服务端鉴权、名单同步与位置可信校验。</p>' +
       '</div>' +
     '</div>' +
 
@@ -5891,11 +6859,14 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       '<pre id="isdPatchPreview"></pre><div class="acts"><button type="button" onclick="ISADClassroom.downloadPatch()">下载 JSON 补丁</button>' +
       '<button type="button" onclick="ISADClassroom.renderPatch()">刷新预览</button></div></div></section>' +
 
+    '<div class="isd-signout-banner" id="isdSignoutBanner" hidden></div>' +
+
     '<div class="isd-modal" id="isdSignModal" hidden>' +
       '<div class="isd-modal-card">' +
         '<span class="isd-auth-kicker">课堂点名 · 动态密码 + 同位置核验</span>' +
         '<h3>请输入签到密码并完成位置核验</h3>' +
         '<p class="isd-modal-meta" id="isdSignMeta"></p>' +
+        '<div class="isd-sign-window" id="isdSignWindow">签到窗口剩余 <b id="isdSignModalLeft">--:--</b> · 超时未签到请线下找老师补签</div>' +
         '<div class="isd-modal-body">' +
           '<div class="isd-sign-loc" id="isdSignLocBox" hidden><span class="isd-loc-dot"></span><span id="isdSignLocText"></span></div>' +
           '<label>4 位动态密码<input type="text" id="isdSignInput" maxlength="8" inputmode="numeric" placeholder="例如 4826" ' +
@@ -5955,11 +6926,18 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       if(!clsObj.members.some(function(m){ return m.sid === sid; })){
         clsObj.members.push({ sid:hit.sid, name:hit.name, major:hit.major, joinedAt:now(), status:"正常" });
       }
+      /* 座位模式同样受“一台设备一个学生账号”约束：座位账号不是本机已绑定时需教师同意换绑 */
+      if(deviceBlocking(sid)){
+        pendingDraft = { sid:sid, name:hit.name, classCode:cc };
+        return false;
+      }
+      pendingDraft = null;
+      if(!bindDevice(sid, hit.name, cc)) return false;
       state.classCode = cc;
       state.draftRole = "student";
       state.identity = { role:"student", name:hit.name, sid:hit.sid, major:hit.major,
         course:clsObj.course, className:clsObj.className, teacherName:clsObj.teacherName,
-        classCode:cc, time:now(), locked:true };
+        classCode:cc, time:now(), locked:true, deviceId:deviceId() };
       return true;
     }
     return false;
@@ -5987,6 +6965,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
     autoSeat(); listenSync();
+    try { if(typeof setInterval === "function") setInterval(signClockTick, 1000); } catch(e){}
     if(document.addEventListener && !window.__isdEscBound){
       window.__isdEscBound = true;
       document.addEventListener("keydown", function(ev){
@@ -6013,6 +6992,13 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     importClassRoster:importClassRoster, loadDemoRoster:loadDemoRoster, parseRosterText:parseRosterText,
     publishSignin:publishSignin, closeSignin:closeSignin, openSigninModal:openSigninModal,
     closeSigninModal:closeSigninModal, submitSignin:submitSignin, maybeShowSigninModal:maybeShowSigninModal,
+    manualSignin:manualSignin, publishSignout:publishSignout, closeSignout:closeSignout,
+    submitSignout:submitSignout, attendanceSummary:attendanceSummary,
+    signinOpen:signinOpen, signoutOpen:signoutOpen,
+    deviceId:deviceId, deviceBinding:deviceBinding,
+    requestDeviceChange:requestDeviceChange, requestDeviceChangeFor:requestDeviceChangeFor,
+    approveDeviceChange:approveDeviceChange, rejectDeviceChange:rejectDeviceChange,
+    pendingDeviceRequests:pendingDeviceRequests,
     buildPatch:buildPatch,
     downloadPatch:downloadPatch, renderPatch:renderPatch, refreshAll:refreshAll,
     toggleAIBubble:toggleAIBubble, onChapter:onChapter, openDanmakuPanel:openDanmakuPanel,
@@ -6176,6 +7162,10 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var s = st(), t = s && s.signin && s.signin[cc];
     return t && t.records ? t.records[sid] : null;
   }
+  function signoutRec(cc, sid){
+    var s = st(), t = s && s.signout && s.signout[cc];
+    return t && t.records ? t.records[sid] : null;
+  }
   function attStatus(sid){
     var s = st();
     return s && s.attendance && s.attendance[sid] ? s.attendance[sid].status : "正常";
@@ -6200,7 +7190,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       sv();
       fly("【" + id.name + "】" + text, c);
       renderDanmakuLog(); renderActivity();
-      toast("弹幕已署名发送，教师端可见");
+      toast("弹幕已署名发送；同一内容需达到全班 15% 同学发送才计入活跃度");
       return true;
     }
     fly(text, c);
@@ -6216,35 +7206,86 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     var t = rec.time || "";
     return !t || t >= lesson.startedAt;
   }
-  function activityOf(sid, lesson){
+  /* 弹幕活跃度共识口径：一条弹幕的内容必须与“别的同学”发的内容一致，
+     且同一内容至少有全班 15% 的同学都发过，才对发送者计入活跃度（×1）。
+     未达共识的弹幕仍完整记录在弹幕日志中，只是不计分。 */
+  var DM_CONSENSUS_RATIO = 0.15;
+  function dmNorm(t){
+    return String(t == null ? "" : t).replace(/[\s\u3000]+/g, "")
+      .replace(/[，。！？、,.!?~～…]+$/g, "").toLowerCase();
+  }
+  function dmConsensus(lesson){
+    var s = st(), c = myClass();
+    var cc = s && s.identity ? s.identity.classCode : "";
+    var classSize = (c && c.members && c.members.length) || (s && s.roster ? s.roster.length : 0) ||
+      ((s && s.danmaku) || []).length || 0;
+    var threshold = Math.max(2, Math.ceil(classSize * DM_CONSENSUS_RATIO));
+    var list = ((s && s.danmaku) || []).filter(function(r){
+      return r && (!cc || !r.classCode || r.classCode === cc) && inLesson(r, lesson);
+    });
+    var groups = {};
+    list.forEach(function(r){
+      var k = dmNorm(r.text);
+      if(!k) return;
+      if(!groups[k]) groups[k] = { key:k, text:r.text, sids:{}, count:0 };
+      if(!groups[k].sids[r.sid]){ groups[k].sids[r.sid] = r.name || "学生"; groups[k].count++; }
+    });
+    var details = [], validGroups = 0, validCount = 0, validBySid = {};
+    Object.keys(groups).forEach(function(k){
+      var g = groups[k];
+      g.ok = g.count >= threshold;
+      if(g.ok) validGroups++;
+      details.push(g);
+    });
+    list.forEach(function(r){
+      var k = dmNorm(r.text);
+      if(k && groups[k] && groups[k].ok){
+        validBySid[r.sid] = (validBySid[r.sid] || 0) + 1;
+        validCount++;
+      }
+    });
+    return { threshold:threshold, classSize:classSize, ratio:DM_CONSENSUS_RATIO,
+      groups:groups, details:details, validGroups:validGroups, total:list.length,
+      validBySid:validBySid, validCount:validCount };
+  }
+  function dmConsensusOf(sid, lesson, cons){
+    cons = cons || dmConsensus(lesson);
+    return cons.validBySid[sid] || 0;
+  }
+  function activityOf(sid, lesson, cons){
     var s = st(), cc = s && s.identity ? s.identity.classCode : "";
     function cnt(list, extra){
       return (list || []).filter(function(r){
         return r && r.sid === sid && (!cc || !r.classCode || r.classCode === cc) && (!extra || extra(r));
       }).length;
     }
-    var dm = cnt(s.danmaku, function(r){ return inLesson(r, lesson); });
+    var dmAll = cnt(s.danmaku, function(r){ return inLesson(r, lesson); });
+    var dmValid = dmConsensusOf(sid, lesson, cons);
     var hand = cnt(s.hands, function(r){ return inLesson(r, lesson); });
     var q = cnt(s.questions, function(r){ return inLesson(r, lesson); });
     var ans = cnt(s.taskAnswers, function(r){ return inLesson(r, lesson); });
     var sub = cnt(s.submissions);
-    return { sid:sid, danmaku:dm, hands:hand, questions:q, answers:ans, submissions:sub,
-      score:dm * 1 + hand * 2 + q * 2 + ans * 2 };
+    return { sid:sid, danmaku:dmValid, danmakuRaw:dmAll,
+      danmakuInvalid:Math.max(0, dmAll - dmValid),
+      hands:hand, questions:q, answers:ans, submissions:sub,
+      score:dmValid * 1 + hand * 2 + q * 2 + ans * 2 };
   }
   function activityRows(lesson){
     var s = st(), c = myClass(), rows = [], seen = {};
+    var cons = dmConsensus(lesson);
     var ms = (c && c.members) || [];
     ms.forEach(function(m){
       seen[m.sid] = true;
-      rows.push({ sid:m.sid, name:m.name, a:activityOf(m.sid, lesson),
-        att:attStatus(m.sid), signed:!!signRec(c.code, m.sid) });
+      rows.push({ sid:m.sid, name:m.name, a:activityOf(m.sid, lesson, cons),
+        att:attStatus(m.sid), signed:!!signRec(c.code, m.sid), signedOut:!!signoutRec(c.code, m.sid) });
     });
     (s && s.hands || []).concat(s && s.questions || [], s && s.danmaku || [], s && s.taskAnswers || [])
       .forEach(function(r){
         if(r && r.sid && r.classCode === (c && c.code) && !seen[r.sid]){
           seen[r.sid] = true;
-          rows.push({ sid:r.sid, name:r.name || "学生", a:activityOf(r.sid, lesson),
-            att:attStatus(r.sid), signed:!!signRec(c && c.code, r.sid) });
+          rows.push({ sid:r.sid, name:r.name || "学生", a:activityOf(r.sid, lesson, cons),
+            att:attStatus(r.sid), signed:!!signRec(c && c.code, r.sid),
+            signedOut:!!signoutRec(c && c.code, r.sid) });
         }
       });
     rows.sort(function(x, y){ return y.a.score - x.a.score; });
@@ -6257,24 +7298,34 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       box.innerHTML = '<div class="isd-empty">课堂活跃度仅教师身份可见，学生端不提供该数据与入口。</div>';
       return;
     }
-    var s = st(), c = myClass(), rows = activityRows(s && s.lesson && s.lesson.status === "on" ? s.lesson : null);
+    var s = st(), c = myClass();
+    var lesson = s && s.lesson && s.lesson.status === "on" ? s.lesson : null;
+    var cons = dmConsensus(lesson);
+    var rows = activityRows(lesson);
     var dms = (s.danmaku || []).filter(inClass);
     box.innerHTML =
       '<p class="isd-map-key">统计范围：班级 <b>' + esc(c ? c.code : "未建班") +
-      '</b>。口径：弹幕 ×1 + 举手 ×2 + 提问 ×2 + 随堂作答 ×2。' +
+      '</b>。口径：<b>弹幕 ×1（仅共识弹幕计入）</b> + 举手 ×2 + 提问 ×2 + 随堂作答 ×2。' +
       '<b>该统计仅教师可见</b>，学生端无法打开或读取。</p>' +
-      '<div class="isd-stat-row"><span>弹幕 <b>' + dms.length + '</b></span>' +
+      '<p class="isd-map-key isd-cons-rule">弹幕共识规则：一条弹幕的内容必须与别的同学一致，且<b>同一内容至少有全班 15% 的同学发送</b>' +
+      '（本班 ' + cons.classSize + ' 人 → 至少 <b>' + cons.threshold + ' 人</b>）才对发送者计入活跃度；未达共识的弹幕只记录、不计分。' +
+      '当前范围内弹幕 ' + cons.total + ' 条，其中共识有效 <b>' + cons.validCount + '</b> 条（有效内容组 ' + cons.validGroups + ' 个）。</p>' +
+      '<div class="isd-stat-row"><span>弹幕总数 <b>' + dms.length + '</b></span>' +
+      '<span>有效弹幕 <b>' + cons.validCount + '</b></span>' +
+      '<span>未达共识 <b>' + (cons.total - cons.validCount) + '</b></span>' +
       '<span>举手 <b>' + (s.hands || []).filter(inClass).length + '</b></span>' +
       '<span>提问 <b>' + (s.questions || []).filter(inClass).length + '</b></span>' +
       '<span>随堂作答 <b>' + (s.taskAnswers || []).filter(inClass).length + '</b></span></div>' +
-      (rows.length ? '<table class="isd-act-table"><thead><tr><th>排名</th><th>学生</th><th>弹幕</th>' +
+      (rows.length ? '<table class="isd-act-table"><thead><tr><th>排名</th><th>学生</th><th>弹幕（有效/总）</th>' +
         '<th>举手</th><th>提问</th><th>作答</th><th>活跃分</th><th>考勤</th></tr></thead><tbody>' +
         rows.map(function(r, i){
           return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td>' +
-            '<td>' + r.a.danmaku + '</td><td>' + r.a.hands + '</td><td>' + r.a.questions + '</td>' +
+            '<td><b>' + r.a.danmaku + '</b> / ' + r.a.danmakuRaw +
+            (r.a.danmakuInvalid ? '<small>未计 ' + r.a.danmakuInvalid + '</small>' : '') + '</td>' +
+            '<td>' + r.a.hands + '</td><td>' + r.a.questions + '</td>' +
             '<td>' + r.a.answers + '</td><td><b class="isd-score">' + r.a.score + '</b></td>' +
             '<td><span class="tag ' + (r.att === "请假" ? "muted" : (r.att === "缺勤" ? "warn" : "ok")) + '">' +
-            esc(r.att) + (r.signed ? " · 已签到" : "") + '</span></td></tr>';
+            esc(r.att) + (r.signed ? " · 已签到" : "") + (r.signedOut ? " · 已签退" : "") + '</span></td></tr>';
         }).join("") + '</tbody></table>'
         : '<div class="isd-empty">本班暂无学生数据；请先在「我的班级」导入名单或装载演示名单。</div>');
   }
@@ -6285,12 +7336,22 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       box.innerHTML = '<div class="isd-empty">弹幕记录与署名仅教师身份可见。</div>';
       return;
     }
-    var list = (st().danmaku || []).filter(inClass);
-    box.innerHTML = '<p class="isd-map-key">学生发送的每条弹幕均带<b>姓名 + 学号 + 时间</b>，与提问上墙口径一致；仅本班教师可查看。</p>' +
+    var s = st();
+    var lesson = s && s.lesson && s.lesson.status === "on" ? s.lesson : null;
+    var cons = dmConsensus(lesson);
+    var list = (s.danmaku || []).filter(inClass);
+    box.innerHTML = '<p class="isd-map-key">学生发送的每条弹幕均带<b>姓名 + 学号 + 时间</b>；同一内容至少 <b>' + cons.threshold +
+      ' 人</b>（全班 ' + cons.classSize + ' 人的 15%）发送才计入发送者活跃度，未达共识的弹幕保留记录但不计分。</p>' +
       (list.length ? '<div class="isd-dm-log">' + list.map(function(d){
+        var g = cons.groups[dmNorm(d.text)];
+        var ok = !!(g && g.ok);
+        var tag = ok
+          ? '<span class="tag ok">计入活跃度 · 同内容 ' + g.count + ' 人</span>'
+          : '<span class="tag muted">未达共识 · 同内容 ' + (g ? g.count : 1) + ' 人</span>';
         return '<div class="isd-dm-row"><span class="dot" style="background:' + esc(d.color || "#2F4F58") + '"></span>' +
           '<span class="meta">' + esc(d.name) + ' · ' + esc(d.sid) + '</span>' +
-          '<span class="txt">' + esc(d.text) + '</span><span class="time">' + esc((d.time || "").slice(11,19)) + '</span></div>';
+          '<span class="txt">' + esc(d.text) + '</span>' + tag +
+          '<span class="time">' + esc((d.time || "").slice(11,19)) + '</span></div>';
       }).join("") + '</div>' : '<div class="isd-empty">本班暂无署名弹幕</div>');
   }
 
@@ -6663,40 +7724,77 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     if(!l || l.status !== "on"){ toast("当前没有进行中的课程", "warn"); return false; }
     l.endedAt = now(); l.status = "off";
     if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
+    /* 下课时自动收尾签到 / 签退窗口，保证归档时考勤状态确定 */
+    if(s.signin && s.signin[l.classCode] && s.signin[l.classCode].active){
+      s.signin[l.classCode].active = false; s.signin[l.classCode].closedAt = l.endedAt;
+    }
+    if(s.signout && s.signout[l.classCode] && s.signout[l.classCode].active){
+      s.signout[l.classCode].active = false; s.signout[l.classCode].closedAt = l.endedAt;
+    }
     var members = (c && c.members) || [];
-    var att = [], act = [], summary = { should:members.length, present:0, leave:0, absent:0, unsigned:0,
-      danmaku:0, hands:0, questions:0, answers:0, submissions:0 };
+    var cons = dmConsensus(l);
+    var outTask = c && s.signout ? s.signout[c.code] : null;
+    var att = [], act = [];
+    var summary = { should:members.length, present:0, signin:0, manual:0, leave:0, absent:0, unsigned:0,
+      signedOut:0, full:0, signOnly:0, danmaku:0, danmakuRaw:0, danmakuInvalid:0,
+      dmThreshold:cons.threshold, dmClassSize:cons.classSize,
+      hands:0, questions:0, answers:0, submissions:0 };
     members.forEach(function(m){
       var a = attStatus(m.sid), rec = signRec(c.code, m.sid);
-      var status = a === "请假" ? "请假" : (a === "缺勤" ? "缺勤" : (rec ? "出勤" : "未签到"));
-      if(status === "出勤") summary.present++;
-      else if(status === "请假") summary.leave++;
-      else if(status === "缺勤") summary.absent++;
+      var orec = outTask && outTask.records ? outTask.records[m.sid] : null;
+      var isManual = !!(rec && (rec.manual || rec.method === "教师线下补签"));
+      var status = a === "请假" ? "请假"
+        : (rec ? (isManual ? "出勤（线下补签）" : "出勤") : "未签到");
+      var judge;
+      if(a === "请假") judge = "请假";
+      else if(rec && orec) judge = "完整出勤";
+      else if(rec) judge = outTask ? "已签到未签退" : "已签到";
+      else if(orec) judge = "仅签退";
+      else judge = "未签到";
+      if(rec){ summary.signin++; if(isManual) summary.manual++; }
       else summary.unsigned++;
+      if(status.indexOf("出勤") === 0) summary.present++;
+      if(a === "请假") summary.leave++;
+      else if(a === "缺勤") summary.absent++;
+      if(orec) summary.signedOut++;
+      if(judge === "完整出勤") summary.full++;
+      if(rec && !orec) summary.signOnly++;
       att.push({ sid:m.sid, name:m.name, 考勤:status, 签到时间:rec ? rec.time : "",
-        签到位置核验: rec ? (rec.locOk ? "通过" : (rec.method === "仅动态密码" ? "仅密码签到" : "未通过")) : "",
+        签到方式: rec ? (rec.method || "") : "",
+        签到位置核验: rec ? (rec.locOk ? "通过" : (isManual ? "教师线下补签" : (rec.method === "仅动态密码" ? "仅密码签到" : "未通过"))) : "",
         距教室米数: rec && rec.distance != null ? rec.distance : "",
+        补签教师: rec && isManual ? (rec.operator || "") : "",
+        签退时间: orec ? orec.time : "",
+        签退位置核验: orec ? (orec.locOk ? "通过（免密码）" : "未通过") : "",
+        签退距教室米数: orec && orec.distance != null ? orec.distance : "",
+        出勤判定: judge,
         请假标记时间:(s.attendance[m.sid] && s.attendance[m.sid].time) || "" });
-      var v = activityOf(m.sid, l);
-      act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 举手:v.hands, 提问:v.questions,
+      var v = activityOf(m.sid, l, cons);
+      act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 弹幕原始条数:v.danmakuRaw,
+        弹幕未计入条数:v.danmakuInvalid, 举手:v.hands, 提问:v.questions,
         随堂作答:v.answers, 作业提交:v.submissions, 活跃分:v.score });
-      summary.danmaku += v.danmaku; summary.hands += v.hands;
-      summary.questions += v.questions; summary.answers += v.answers;
-      summary.submissions += v.submissions;
+      summary.danmaku += v.danmaku; summary.danmakuRaw += v.danmakuRaw;
+      summary.danmakuInvalid += v.danmakuInvalid;
+      summary.hands += v.hands; summary.questions += v.questions;
+      summary.answers += v.answers; summary.submissions += v.submissions;
     });
     if(!s.sessions) s.sessions = [];
     s.sessions.unshift({
       id:l.id, classCode:l.classCode, title:l.title, teacher:l.teacher,
       startedAt:l.startedAt, endedAt:l.endedAt,
+      考勤口径:{ 签到:"动态密码 + 同位置核验（或教师线下补签）", 签退:"仅同位置核验，免动态密码",
+        请假:"免签到免签退",
+        弹幕活跃度:"同一内容至少全班 15% 同学发送才计入（本班 " + cons.classSize + " 人 → 至少 " + cons.threshold + " 人）" },
       考勤明细:att, 活跃度明细:act, 汇总:summary,
       关联数据:{ 提问:(s.questions || []).filter(inClass).length,
         举手:(s.hands || []).filter(inClass).length,
         弹幕:(s.danmaku || []).filter(inClass).length,
+        有效弹幕:cons.validCount,
         随堂作答:(s.taskAnswers || []).filter(inClass).length,
         作业提交:(s.submissions || []).filter(inClass).length }
     });
     sv(); renderLesson(); renderSessionPanel();
-    toast("下课：" + l.title + " 的考勤与活跃度已归档，可在「课程归档」或入仓补丁中查看");
+    toast("下课：" + l.title + " 的考勤、签退与活跃度已归档，可在「课程归档」或「我的班级」查看出勤总览");
     return true;
   }
   function maybeShowLessonModal(){
@@ -6734,7 +7832,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
     }
     var s = st(), l = currentLesson(), on = l && l.status === "on";
     box.innerHTML =
-      '<p class="isd-map-key">流程：发布动态签到密码（可开启「同位置核验」，学生在教室半径内完成签到）→ 点「开始上课」，同班级码且已签到的学生端立即提示上课；点「结束下课」后自动汇总本节课每人考勤与活跃度并保存归档。</p>' +
+      '<p class="isd-map-key">流程：发布动态签到密码（窗口默认 10 分钟、可自设，可开启「同位置核验」，学生在教室半径内完成签到；超时未签可线下由教师「补签」）→ 点「开始上课」，同班级码且已签到的学生端立即提示上课 → 课程结束前发布「课堂签退」（仅同位置核验、免密码）→ 点「结束下课并归档」，自动汇总每人考勤、签退与活跃度并保存。</p>' +
       '<div class="isd-edit-grid"><input type="text" id="isdLessonTitle" placeholder="课程名称，例如：第 1 节课 · 信息系统与智能体概述">' +
       '<div class="acts">' + (on
         ? '<button type="button" onclick="ISADLive.endLesson()">结束下课并归档</button>'
@@ -6754,19 +7852,24 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
       box.innerHTML = '<div class="isd-empty">课程归档仅教师身份可见。</div>'; return;
     }
     var s = st(), list = (s.sessions || []).filter(function(x){ return !s.identity || !x.classCode || x.classCode === s.identity.classCode; });
-    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课」，系统自动计算并保存本节课每名学生的考勤情况（含签到位置核验结果与距离）与活跃情况；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
+    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课并归档」，系统自动保存本节课每名学生的考勤（签到方式、位置核验距离、线下补签）、签退（仅位置核验）与活跃情况（弹幕按全班 15% 同内容共识口径计入）；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
       (list.length ? list.map(function(x){
         var u = x.汇总 || {};
         return '<div class="isd-card"><b>' + esc(x.title) + '</b><small>' + esc(x.teacher) + ' · ' +
           esc((x.startedAt || "").slice(0,16).replace("T"," ")) + ' → ' + esc((x.endedAt || "").slice(11,16)) + '</small>' +
-          '<div class="isd-stat-row"><span>应到 <b>' + u.should + '</b></span><span>出勤 <b>' + u.present +
-          '</b></span><span>请假 <b>' + u.leave + '</b></span><span>缺勤/未签到 <b>' + ((u.absent || 0) + (u.unsigned || 0)) +
-          '</b></span><span>弹幕 <b>' + u.danmaku + '</b></span><span>举手 <b>' + u.hands + '</b></span></div>' +
-          '<table class="isd-act-table compact"><thead><tr><th>学生</th><th>考勤</th><th>弹幕</th><th>举手</th><th>提问</th><th>作答</th><th>活跃分</th></tr></thead><tbody>' +
+          '<div class="isd-stat-row"><span>应到 <b>' + u.should + '</b></span><span>签到 <b>' + (u.signin != null ? u.signin : u.present) +
+          '</b></span><span>线下补签 <b>' + (u.manual || 0) + '</b></span><span>签退 <b>' + (u.signedOut || 0) +
+          '</b></span><span>完整出勤 <b>' + (u.full || 0) + '</b></span><span>请假 <b>' + u.leave +
+          '</b></span><span>缺勤/未签到 <b>' + ((u.absent || 0) + (u.unsigned || 0)) +
+          '</b></span><span>弹幕(有效/总) <b>' + u.danmaku + '/' + (u.danmakuRaw != null ? u.danmakuRaw : u.danmaku) +
+          '</b></span><span>举手 <b>' + u.hands + '</b></span></div>' +
+          '<table class="isd-act-table compact"><thead><tr><th>学生</th><th>考勤</th><th>签退</th><th>弹幕(有效/总)</th><th>举手</th><th>提问</th><th>作答</th><th>活跃分</th></tr></thead><tbody>' +
           (x.活跃度明细 || []).map(function(r, i){
             var a = (x.考勤明细 || [])[i] || {};
             return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td><td>' + esc(a.考勤 || "—") +
-              '</td><td>' + r.弹幕 + '</td><td>' + r.举手 + '</td><td>' + r.提问 + '</td><td>' + r.随堂作答 +
+              (a.出勤判定 ? ' · ' + esc(a.出勤判定) : '') + '</td><td>' + (a.签退时间 ? "已签退" : "—") +
+              '</td><td>' + r.弹幕 + ' / ' + (r.弹幕原始条数 != null ? r.弹幕原始条数 : r.弹幕) +
+              '</td><td>' + r.举手 + '</td><td>' + r.提问 + '</td><td>' + r.随堂作答 +
               '</td><td><b class="isd-score">' + r.活跃分 + '</b></td></tr>';
           }).join("") + '</tbody></table></div>';
       }).join("") : '<div class="isd-empty">暂无已归档课程；上课后点「结束下课并归档」即可生成。</div>');
@@ -7037,6 +8140,7 @@ window.ISAD_PAGES = {"lab": "\n\n<section class=\"hero\"><div class=\"wrap\"><sp
 
   window.ISADLive = {
     init:init, sendDanmaku:sendDanmaku, activityOf:activityOf, activityRows:activityRows,
+    dmConsensus:dmConsensus, dmNorm:dmNorm, DM_CONSENSUS_RATIO:DM_CONSENSUS_RATIO,
     renderActivity:renderActivity, renderDanmakuLog:renderDanmakuLog,
     publishTask:publishTask, publishBankTask:publishBankTask, closeTask:closeTask,
     onTypeChange:onTypeChange, openTaskModal:openTaskModal, getLimitSec:getLimitSec,
