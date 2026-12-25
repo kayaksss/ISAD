@@ -50,6 +50,10 @@
     var s = st(), t = s && s.signin && s.signin[cc];
     return t && t.records ? t.records[sid] : null;
   }
+  function signoutRec(cc, sid){
+    var s = st(), t = s && s.signout && s.signout[cc];
+    return t && t.records ? t.records[sid] : null;
+  }
   function attStatus(sid){
     var s = st();
     return s && s.attendance && s.attendance[sid] ? s.attendance[sid].status : "正常";
@@ -74,7 +78,7 @@
       sv();
       fly("【" + id.name + "】" + text, c);
       renderDanmakuLog(); renderActivity();
-      toast("弹幕已署名发送，教师端可见");
+      toast("弹幕已署名发送；同一内容需达到全班 15% 同学发送才计入活跃度");
       return true;
     }
     fly(text, c);
@@ -90,35 +94,86 @@
     var t = rec.time || "";
     return !t || t >= lesson.startedAt;
   }
-  function activityOf(sid, lesson){
+  /* 弹幕活跃度共识口径：一条弹幕的内容必须与“别的同学”发的内容一致，
+     且同一内容至少有全班 15% 的同学都发过，才对发送者计入活跃度（×1）。
+     未达共识的弹幕仍完整记录在弹幕日志中，只是不计分。 */
+  var DM_CONSENSUS_RATIO = 0.15;
+  function dmNorm(t){
+    return String(t == null ? "" : t).replace(/[\s\u3000]+/g, "")
+      .replace(/[，。！？、,.!?~～…]+$/g, "").toLowerCase();
+  }
+  function dmConsensus(lesson){
+    var s = st(), c = myClass();
+    var cc = s && s.identity ? s.identity.classCode : "";
+    var classSize = (c && c.members && c.members.length) || (s && s.roster ? s.roster.length : 0) ||
+      ((s && s.danmaku) || []).length || 0;
+    var threshold = Math.max(2, Math.ceil(classSize * DM_CONSENSUS_RATIO));
+    var list = ((s && s.danmaku) || []).filter(function(r){
+      return r && (!cc || !r.classCode || r.classCode === cc) && inLesson(r, lesson);
+    });
+    var groups = {};
+    list.forEach(function(r){
+      var k = dmNorm(r.text);
+      if(!k) return;
+      if(!groups[k]) groups[k] = { key:k, text:r.text, sids:{}, count:0 };
+      if(!groups[k].sids[r.sid]){ groups[k].sids[r.sid] = r.name || "学生"; groups[k].count++; }
+    });
+    var details = [], validGroups = 0, validCount = 0, validBySid = {};
+    Object.keys(groups).forEach(function(k){
+      var g = groups[k];
+      g.ok = g.count >= threshold;
+      if(g.ok) validGroups++;
+      details.push(g);
+    });
+    list.forEach(function(r){
+      var k = dmNorm(r.text);
+      if(k && groups[k] && groups[k].ok){
+        validBySid[r.sid] = (validBySid[r.sid] || 0) + 1;
+        validCount++;
+      }
+    });
+    return { threshold:threshold, classSize:classSize, ratio:DM_CONSENSUS_RATIO,
+      groups:groups, details:details, validGroups:validGroups, total:list.length,
+      validBySid:validBySid, validCount:validCount };
+  }
+  function dmConsensusOf(sid, lesson, cons){
+    cons = cons || dmConsensus(lesson);
+    return cons.validBySid[sid] || 0;
+  }
+  function activityOf(sid, lesson, cons){
     var s = st(), cc = s && s.identity ? s.identity.classCode : "";
     function cnt(list, extra){
       return (list || []).filter(function(r){
         return r && r.sid === sid && (!cc || !r.classCode || r.classCode === cc) && (!extra || extra(r));
       }).length;
     }
-    var dm = cnt(s.danmaku, function(r){ return inLesson(r, lesson); });
+    var dmAll = cnt(s.danmaku, function(r){ return inLesson(r, lesson); });
+    var dmValid = dmConsensusOf(sid, lesson, cons);
     var hand = cnt(s.hands, function(r){ return inLesson(r, lesson); });
     var q = cnt(s.questions, function(r){ return inLesson(r, lesson); });
     var ans = cnt(s.taskAnswers, function(r){ return inLesson(r, lesson); });
     var sub = cnt(s.submissions);
-    return { sid:sid, danmaku:dm, hands:hand, questions:q, answers:ans, submissions:sub,
-      score:dm * 1 + hand * 2 + q * 2 + ans * 2 };
+    return { sid:sid, danmaku:dmValid, danmakuRaw:dmAll,
+      danmakuInvalid:Math.max(0, dmAll - dmValid),
+      hands:hand, questions:q, answers:ans, submissions:sub,
+      score:dmValid * 1 + hand * 2 + q * 2 + ans * 2 };
   }
   function activityRows(lesson){
     var s = st(), c = myClass(), rows = [], seen = {};
+    var cons = dmConsensus(lesson);
     var ms = (c && c.members) || [];
     ms.forEach(function(m){
       seen[m.sid] = true;
-      rows.push({ sid:m.sid, name:m.name, a:activityOf(m.sid, lesson),
-        att:attStatus(m.sid), signed:!!signRec(c.code, m.sid) });
+      rows.push({ sid:m.sid, name:m.name, a:activityOf(m.sid, lesson, cons),
+        att:attStatus(m.sid), signed:!!signRec(c.code, m.sid), signedOut:!!signoutRec(c.code, m.sid) });
     });
     (s && s.hands || []).concat(s && s.questions || [], s && s.danmaku || [], s && s.taskAnswers || [])
       .forEach(function(r){
         if(r && r.sid && r.classCode === (c && c.code) && !seen[r.sid]){
           seen[r.sid] = true;
-          rows.push({ sid:r.sid, name:r.name || "学生", a:activityOf(r.sid, lesson),
-            att:attStatus(r.sid), signed:!!signRec(c && c.code, r.sid) });
+          rows.push({ sid:r.sid, name:r.name || "学生", a:activityOf(r.sid, lesson, cons),
+            att:attStatus(r.sid), signed:!!signRec(c && c.code, r.sid),
+            signedOut:!!signoutRec(c && c.code, r.sid) });
         }
       });
     rows.sort(function(x, y){ return y.a.score - x.a.score; });
@@ -131,24 +186,34 @@
       box.innerHTML = '<div class="isd-empty">课堂活跃度仅教师身份可见，学生端不提供该数据与入口。</div>';
       return;
     }
-    var s = st(), c = myClass(), rows = activityRows(s && s.lesson && s.lesson.status === "on" ? s.lesson : null);
+    var s = st(), c = myClass();
+    var lesson = s && s.lesson && s.lesson.status === "on" ? s.lesson : null;
+    var cons = dmConsensus(lesson);
+    var rows = activityRows(lesson);
     var dms = (s.danmaku || []).filter(inClass);
     box.innerHTML =
       '<p class="isd-map-key">统计范围：班级 <b>' + esc(c ? c.code : "未建班") +
-      '</b>。口径：弹幕 ×1 + 举手 ×2 + 提问 ×2 + 随堂作答 ×2。' +
+      '</b>。口径：<b>弹幕 ×1（仅共识弹幕计入）</b> + 举手 ×2 + 提问 ×2 + 随堂作答 ×2。' +
       '<b>该统计仅教师可见</b>，学生端无法打开或读取。</p>' +
-      '<div class="isd-stat-row"><span>弹幕 <b>' + dms.length + '</b></span>' +
+      '<p class="isd-map-key isd-cons-rule">弹幕共识规则：一条弹幕的内容必须与别的同学一致，且<b>同一内容至少有全班 15% 的同学发送</b>' +
+      '（本班 ' + cons.classSize + ' 人 → 至少 <b>' + cons.threshold + ' 人</b>）才对发送者计入活跃度；未达共识的弹幕只记录、不计分。' +
+      '当前范围内弹幕 ' + cons.total + ' 条，其中共识有效 <b>' + cons.validCount + '</b> 条（有效内容组 ' + cons.validGroups + ' 个）。</p>' +
+      '<div class="isd-stat-row"><span>弹幕总数 <b>' + dms.length + '</b></span>' +
+      '<span>有效弹幕 <b>' + cons.validCount + '</b></span>' +
+      '<span>未达共识 <b>' + (cons.total - cons.validCount) + '</b></span>' +
       '<span>举手 <b>' + (s.hands || []).filter(inClass).length + '</b></span>' +
       '<span>提问 <b>' + (s.questions || []).filter(inClass).length + '</b></span>' +
       '<span>随堂作答 <b>' + (s.taskAnswers || []).filter(inClass).length + '</b></span></div>' +
-      (rows.length ? '<table class="isd-act-table"><thead><tr><th>排名</th><th>学生</th><th>弹幕</th>' +
+      (rows.length ? '<table class="isd-act-table"><thead><tr><th>排名</th><th>学生</th><th>弹幕（有效/总）</th>' +
         '<th>举手</th><th>提问</th><th>作答</th><th>活跃分</th><th>考勤</th></tr></thead><tbody>' +
         rows.map(function(r, i){
           return '<tr><td>' + (i + 1) + '</td><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td>' +
-            '<td>' + r.a.danmaku + '</td><td>' + r.a.hands + '</td><td>' + r.a.questions + '</td>' +
+            '<td><b>' + r.a.danmaku + '</b> / ' + r.a.danmakuRaw +
+            (r.a.danmakuInvalid ? '<small>未计 ' + r.a.danmakuInvalid + '</small>' : '') + '</td>' +
+            '<td>' + r.a.hands + '</td><td>' + r.a.questions + '</td>' +
             '<td>' + r.a.answers + '</td><td><b class="isd-score">' + r.a.score + '</b></td>' +
             '<td><span class="tag ' + (r.att === "请假" ? "muted" : (r.att === "缺勤" ? "warn" : "ok")) + '">' +
-            esc(r.att) + (r.signed ? " · 已签到" : "") + '</span></td></tr>';
+            esc(r.att) + (r.signed ? " · 已签到" : "") + (r.signedOut ? " · 已签退" : "") + '</span></td></tr>';
         }).join("") + '</tbody></table>'
         : '<div class="isd-empty">本班暂无学生数据；请先在「我的班级」导入名单或装载演示名单。</div>');
   }
@@ -159,12 +224,22 @@
       box.innerHTML = '<div class="isd-empty">弹幕记录与署名仅教师身份可见。</div>';
       return;
     }
-    var list = (st().danmaku || []).filter(inClass);
-    box.innerHTML = '<p class="isd-map-key">学生发送的每条弹幕均带<b>姓名 + 学号 + 时间</b>，与提问上墙口径一致；仅本班教师可查看。</p>' +
+    var s = st();
+    var lesson = s && s.lesson && s.lesson.status === "on" ? s.lesson : null;
+    var cons = dmConsensus(lesson);
+    var list = (s.danmaku || []).filter(inClass);
+    box.innerHTML = '<p class="isd-map-key">学生发送的每条弹幕均带<b>姓名 + 学号 + 时间</b>；同一内容至少 <b>' + cons.threshold +
+      ' 人</b>（全班 ' + cons.classSize + ' 人的 15%）发送才计入发送者活跃度，未达共识的弹幕保留记录但不计分。</p>' +
       (list.length ? '<div class="isd-dm-log">' + list.map(function(d){
+        var g = cons.groups[dmNorm(d.text)];
+        var ok = !!(g && g.ok);
+        var tag = ok
+          ? '<span class="tag ok">计入活跃度 · 同内容 ' + g.count + ' 人</span>'
+          : '<span class="tag muted">未达共识 · 同内容 ' + (g ? g.count : 1) + ' 人</span>';
         return '<div class="isd-dm-row"><span class="dot" style="background:' + esc(d.color || "#2F4F58") + '"></span>' +
           '<span class="meta">' + esc(d.name) + ' · ' + esc(d.sid) + '</span>' +
-          '<span class="txt">' + esc(d.text) + '</span><span class="time">' + esc((d.time || "").slice(11,19)) + '</span></div>';
+          '<span class="txt">' + esc(d.text) + '</span>' + tag +
+          '<span class="time">' + esc((d.time || "").slice(11,19)) + '</span></div>';
       }).join("") + '</div>' : '<div class="isd-empty">本班暂无署名弹幕</div>');
   }
 
@@ -537,40 +612,77 @@
     if(!l || l.status !== "on"){ toast("当前没有进行中的课程", "warn"); return false; }
     l.endedAt = now(); l.status = "off";
     if(s.liveTask && s.liveTask.status === "open") s.liveTask.status = "closed";
+    /* 下课时自动收尾签到 / 签退窗口，保证归档时考勤状态确定 */
+    if(s.signin && s.signin[l.classCode] && s.signin[l.classCode].active){
+      s.signin[l.classCode].active = false; s.signin[l.classCode].closedAt = l.endedAt;
+    }
+    if(s.signout && s.signout[l.classCode] && s.signout[l.classCode].active){
+      s.signout[l.classCode].active = false; s.signout[l.classCode].closedAt = l.endedAt;
+    }
     var members = (c && c.members) || [];
-    var att = [], act = [], summary = { should:members.length, present:0, leave:0, absent:0, unsigned:0,
-      danmaku:0, hands:0, questions:0, answers:0, submissions:0 };
+    var cons = dmConsensus(l);
+    var outTask = c && s.signout ? s.signout[c.code] : null;
+    var att = [], act = [];
+    var summary = { should:members.length, present:0, signin:0, manual:0, leave:0, absent:0, unsigned:0,
+      signedOut:0, full:0, signOnly:0, danmaku:0, danmakuRaw:0, danmakuInvalid:0,
+      dmThreshold:cons.threshold, dmClassSize:cons.classSize,
+      hands:0, questions:0, answers:0, submissions:0 };
     members.forEach(function(m){
       var a = attStatus(m.sid), rec = signRec(c.code, m.sid);
-      var status = a === "请假" ? "请假" : (a === "缺勤" ? "缺勤" : (rec ? "出勤" : "未签到"));
-      if(status === "出勤") summary.present++;
-      else if(status === "请假") summary.leave++;
-      else if(status === "缺勤") summary.absent++;
+      var orec = outTask && outTask.records ? outTask.records[m.sid] : null;
+      var isManual = !!(rec && (rec.manual || rec.method === "教师线下补签"));
+      var status = a === "请假" ? "请假"
+        : (rec ? (isManual ? "出勤（线下补签）" : "出勤") : "未签到");
+      var judge;
+      if(a === "请假") judge = "请假";
+      else if(rec && orec) judge = "完整出勤";
+      else if(rec) judge = outTask ? "已签到未签退" : "已签到";
+      else if(orec) judge = "仅签退";
+      else judge = "未签到";
+      if(rec){ summary.signin++; if(isManual) summary.manual++; }
       else summary.unsigned++;
+      if(status.indexOf("出勤") === 0) summary.present++;
+      if(a === "请假") summary.leave++;
+      else if(a === "缺勤") summary.absent++;
+      if(orec) summary.signedOut++;
+      if(judge === "完整出勤") summary.full++;
+      if(rec && !orec) summary.signOnly++;
       att.push({ sid:m.sid, name:m.name, 考勤:status, 签到时间:rec ? rec.time : "",
-        签到位置核验: rec ? (rec.locOk ? "通过" : (rec.method === "仅动态密码" ? "仅密码签到" : "未通过")) : "",
+        签到方式: rec ? (rec.method || "") : "",
+        签到位置核验: rec ? (rec.locOk ? "通过" : (isManual ? "教师线下补签" : (rec.method === "仅动态密码" ? "仅密码签到" : "未通过"))) : "",
         距教室米数: rec && rec.distance != null ? rec.distance : "",
+        补签教师: rec && isManual ? (rec.operator || "") : "",
+        签退时间: orec ? orec.time : "",
+        签退位置核验: orec ? (orec.locOk ? "通过（免密码）" : "未通过") : "",
+        签退距教室米数: orec && orec.distance != null ? orec.distance : "",
+        出勤判定: judge,
         请假标记时间:(s.attendance[m.sid] && s.attendance[m.sid].time) || "" });
-      var v = activityOf(m.sid, l);
-      act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 举手:v.hands, 提问:v.questions,
+      var v = activityOf(m.sid, l, cons);
+      act.push({ sid:m.sid, name:m.name, 弹幕:v.danmaku, 弹幕原始条数:v.danmakuRaw,
+        弹幕未计入条数:v.danmakuInvalid, 举手:v.hands, 提问:v.questions,
         随堂作答:v.answers, 作业提交:v.submissions, 活跃分:v.score });
-      summary.danmaku += v.danmaku; summary.hands += v.hands;
-      summary.questions += v.questions; summary.answers += v.answers;
-      summary.submissions += v.submissions;
+      summary.danmaku += v.danmaku; summary.danmakuRaw += v.danmakuRaw;
+      summary.danmakuInvalid += v.danmakuInvalid;
+      summary.hands += v.hands; summary.questions += v.questions;
+      summary.answers += v.answers; summary.submissions += v.submissions;
     });
     if(!s.sessions) s.sessions = [];
     s.sessions.unshift({
       id:l.id, classCode:l.classCode, title:l.title, teacher:l.teacher,
       startedAt:l.startedAt, endedAt:l.endedAt,
+      考勤口径:{ 签到:"动态密码 + 同位置核验（或教师线下补签）", 签退:"仅同位置核验，免动态密码",
+        请假:"免签到免签退",
+        弹幕活跃度:"同一内容至少全班 15% 同学发送才计入（本班 " + cons.classSize + " 人 → 至少 " + cons.threshold + " 人）" },
       考勤明细:att, 活跃度明细:act, 汇总:summary,
       关联数据:{ 提问:(s.questions || []).filter(inClass).length,
         举手:(s.hands || []).filter(inClass).length,
         弹幕:(s.danmaku || []).filter(inClass).length,
+        有效弹幕:cons.validCount,
         随堂作答:(s.taskAnswers || []).filter(inClass).length,
         作业提交:(s.submissions || []).filter(inClass).length }
     });
     sv(); renderLesson(); renderSessionPanel();
-    toast("下课：" + l.title + " 的考勤与活跃度已归档，可在「课程归档」或入仓补丁中查看");
+    toast("下课：" + l.title + " 的考勤、签退与活跃度已归档，可在「课程归档」或「我的班级」查看出勤总览");
     return true;
   }
   function maybeShowLessonModal(){
@@ -608,7 +720,7 @@
     }
     var s = st(), l = currentLesson(), on = l && l.status === "on";
     box.innerHTML =
-      '<p class="isd-map-key">流程：发布动态签到密码（可开启「同位置核验」，学生在教室半径内完成签到）→ 点「开始上课」，同班级码且已签到的学生端立即提示上课；点「结束下课」后自动汇总本节课每人考勤与活跃度并保存归档。</p>' +
+      '<p class="isd-map-key">流程：发布动态签到密码（窗口默认 10 分钟、可自设，可开启「同位置核验」，学生在教室半径内完成签到；超时未签可线下由教师「补签」）→ 点「开始上课」，同班级码且已签到的学生端立即提示上课 → 课程结束前发布「课堂签退」（仅同位置核验、免密码）→ 点「结束下课并归档」，自动汇总每人考勤、签退与活跃度并保存。</p>' +
       '<div class="isd-edit-grid"><input type="text" id="isdLessonTitle" placeholder="课程名称，例如：第 1 节课 · 信息系统与智能体概述">' +
       '<div class="acts">' + (on
         ? '<button type="button" onclick="ISADLive.endLesson()">结束下课并归档</button>'
@@ -628,19 +740,24 @@
       box.innerHTML = '<div class="isd-empty">课程归档仅教师身份可见。</div>'; return;
     }
     var s = st(), list = (s.sessions || []).filter(function(x){ return !s.identity || !x.classCode || x.classCode === s.identity.classCode; });
-    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课」，系统自动计算并保存本节课每名学生的考勤情况（含签到位置核验结果与距离）与活跃情况；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
+    box.innerHTML = '<p class="isd-map-key">每次点击「结束下课并归档」，系统自动保存本节课每名学生的考勤（签到方式、位置核验距离、线下补签）、签退（仅位置核验）与活跃情况（弹幕按全班 15% 同内容共识口径计入）；提问、举手、署名弹幕、随堂作答与作业提交同时保留在入仓补丁中。</p>' +
       (list.length ? list.map(function(x){
         var u = x.汇总 || {};
         return '<div class="isd-card"><b>' + esc(x.title) + '</b><small>' + esc(x.teacher) + ' · ' +
           esc((x.startedAt || "").slice(0,16).replace("T"," ")) + ' → ' + esc((x.endedAt || "").slice(11,16)) + '</small>' +
-          '<div class="isd-stat-row"><span>应到 <b>' + u.should + '</b></span><span>出勤 <b>' + u.present +
-          '</b></span><span>请假 <b>' + u.leave + '</b></span><span>缺勤/未签到 <b>' + ((u.absent || 0) + (u.unsigned || 0)) +
-          '</b></span><span>弹幕 <b>' + u.danmaku + '</b></span><span>举手 <b>' + u.hands + '</b></span></div>' +
-          '<table class="isd-act-table compact"><thead><tr><th>学生</th><th>考勤</th><th>弹幕</th><th>举手</th><th>提问</th><th>作答</th><th>活跃分</th></tr></thead><tbody>' +
+          '<div class="isd-stat-row"><span>应到 <b>' + u.should + '</b></span><span>签到 <b>' + (u.signin != null ? u.signin : u.present) +
+          '</b></span><span>线下补签 <b>' + (u.manual || 0) + '</b></span><span>签退 <b>' + (u.signedOut || 0) +
+          '</b></span><span>完整出勤 <b>' + (u.full || 0) + '</b></span><span>请假 <b>' + u.leave +
+          '</b></span><span>缺勤/未签到 <b>' + ((u.absent || 0) + (u.unsigned || 0)) +
+          '</b></span><span>弹幕(有效/总) <b>' + u.danmaku + '/' + (u.danmakuRaw != null ? u.danmakuRaw : u.danmaku) +
+          '</b></span><span>举手 <b>' + u.hands + '</b></span></div>' +
+          '<table class="isd-act-table compact"><thead><tr><th>学生</th><th>考勤</th><th>签退</th><th>弹幕(有效/总)</th><th>举手</th><th>提问</th><th>作答</th><th>活跃分</th></tr></thead><tbody>' +
           (x.活跃度明细 || []).map(function(r, i){
             var a = (x.考勤明细 || [])[i] || {};
             return '<tr><td><b>' + esc(r.name) + '</b><small>' + esc(r.sid) + '</small></td><td>' + esc(a.考勤 || "—") +
-              '</td><td>' + r.弹幕 + '</td><td>' + r.举手 + '</td><td>' + r.提问 + '</td><td>' + r.随堂作答 +
+              (a.出勤判定 ? ' · ' + esc(a.出勤判定) : '') + '</td><td>' + (a.签退时间 ? "已签退" : "—") +
+              '</td><td>' + r.弹幕 + ' / ' + (r.弹幕原始条数 != null ? r.弹幕原始条数 : r.弹幕) +
+              '</td><td>' + r.举手 + '</td><td>' + r.提问 + '</td><td>' + r.随堂作答 +
               '</td><td><b class="isd-score">' + r.活跃分 + '</b></td></tr>';
           }).join("") + '</tbody></table></div>';
       }).join("") : '<div class="isd-empty">暂无已归档课程；上课后点「结束下课并归档」即可生成。</div>');
@@ -911,6 +1028,7 @@
 
   window.ISADLive = {
     init:init, sendDanmaku:sendDanmaku, activityOf:activityOf, activityRows:activityRows,
+    dmConsensus:dmConsensus, dmNorm:dmNorm, DM_CONSENSUS_RATIO:DM_CONSENSUS_RATIO,
     renderActivity:renderActivity, renderDanmakuLog:renderDanmakuLog,
     publishTask:publishTask, publishBankTask:publishBankTask, closeTask:closeTask,
     onTypeChange:onTypeChange, openTaskModal:openTaskModal, getLimitSec:getLimitSec,
