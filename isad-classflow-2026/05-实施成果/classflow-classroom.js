@@ -18,7 +18,7 @@
   var LEGACY_KEY = "isad_classroom_v14";
   var MIGRATED_KEY = "isad_classroom_migrated_v17";
   var CHANNEL    = "isad-classflow-v16";
-  var SHARED_FIELDS = ["version","classes","roster","attendance","hands","questions",
+  var SHARED_FIELDS = ["version","classes","roster","rosterSource","rosterAt","attendance","hands","questions",
     "notices","assignments","submissions","readNotices","signin","danmaku",
     "lesson","liveTask","taskAnswers","sessions","questionBank","patchCount"];
   var SESSION_FIELDS = ["identity","draftRole","draftCode","classCode","quiz","quizSource","chapter"];
@@ -114,7 +114,8 @@
   function fresh(){
     return {
       version:"1.6", identity:null, draftRole:"student", draftCode:"", classCode:DEMO_CLASS_CODE,
-      classes: makeDefaultClasses(), roster:[], attendance:{}, hands:[], questions:[],
+      classes: makeDefaultClasses(), roster:[], rosterSource:"none", rosterAt:"",
+      attendance:{}, hands:[], questions:[],
       notices:[], assignments:[], submissions:[], readNotices:[], signin:{},
       danmaku:[], lesson:null, liveTask:null, taskAnswers:[], sessions:[],
       questionBank:{ ai:[], teacher:[] },
@@ -141,6 +142,8 @@
     var base = fresh();
     if(!d || typeof d !== "object") return base;
     SHARED_FIELDS.forEach(function(k){ if(d[k] === undefined) d[k] = base[k]; });
+    /* 旧数据迁移：已有名单但无来源字段的，视为教师导入名单 */
+    if(d.rosterSource === "none" && d.roster && d.roster.length) d.rosterSource = "teacher";
     if(!d.classes || !Object.keys(d.classes).length) d.classes = makeDefaultClasses();
     return d;
   }
@@ -185,6 +188,13 @@
     SHARED_FIELDS.forEach(function(k){ state[k] = s[k]; });
     /* 关键修复：身份与本地偏好绝不随共享广播被别端覆盖 */
     if(SEAT_INFO) applySeatIdentity(SEAT_INFO);
+    /* 教师更新课程名单后，已被移出名单的学生端同步失效 */
+    if(role() === "student" && rosterLocked() && !rosterMatch(state.identity.sid, state.identity.name)){
+      state.identity = null; state.draftRole = "student";
+      save(); refreshAll();
+      authError("你已不在本班课程名单中，请联系授课教师");
+      return true;
+    }
     if(window.ISADLive) window.ISADLive.onExternalSync();
     refreshAll();
     /* 教师发布公告或动态签到密码时，本班学生端实时弹窗 */
@@ -233,23 +243,50 @@
   function cls(list){ return (list || []).filter(inClass); }
 
   /* ---------- 可信身份 + 班级码 ---------- */
-  function syncRoster(){
-    if(window.ClassFlow && window.ClassFlow.getRoster){
-      var r = window.ClassFlow.getRoster();
-      if(r && r.学生 && r.学生.length) state.roster = r.学生;
+  function normalizeName(s){ return String(s == null ? "" : s).replace(/[\s\u3000]+/g, ""); }
+  function rosterRows(){ return Array.isArray(state.roster) ? state.roster : []; }
+  /* 教师导入 / 装载演示名单后，课程名单即为唯一准入依据 */
+  function rosterLocked(){
+    return (state.rosterSource === "teacher" || state.rosterSource === "demo") && rosterRows().length > 0;
+  }
+  function rosterMatch(sid, name, rows){
+    rows = rows || rosterRows();
+    var s = String(sid == null ? "" : sid).trim(), nm = normalizeName(name);
+    for(var i=0;i<rows.length;i++){
+      if(String(rows[i].学号).trim() === s && normalizeName(rows[i].姓名) === nm){
+        return { sid:s, name:normalizeName(rows[i].姓名),
+          major:rows[i].专业 || rows[i].major || "未填写" };
+      }
     }
-    return state.roster || [];
+    return null;
+  }
+  function rosterHasSid(sid, rows){
+    rows = rows || rosterRows();
+    var s = String(sid == null ? "" : sid).trim();
+    for(var i=0;i<rows.length;i++){ if(String(rows[i].学号).trim() === s) return true; }
+    return false;
+  }
+  function rosterBySid(sid, rows){
+    rows = rows || rosterRows();
+    var s = String(sid == null ? "" : sid).trim();
+    for(var i=0;i<rows.length;i++){ if(String(rows[i].学号).trim() === s) return rows[i]; }
+    return null;
+  }
+  /* state.roster 是课堂共享数据中的权威名单；不再被 ClassFlow 本地旧名单反向覆盖 */
+  function syncRoster(){
+    if(!Array.isArray(state.roster)) state.roster = [];
+    return state.roster;
   }
   function findStudent(sid, name){
     var i;
+    if(rosterLocked()){
+      return rosterMatch(sid, name);
+    }
+    /* 教师尚未导入名单：仅演示回退为内置示例名单 */
     for(i=0;i<DEMO_STUDENTS.length;i++){
-      if(DEMO_STUDENTS[i].sid === sid && DEMO_STUDENTS[i].name === name) return DEMO_STUDENTS[i];
+      if(DEMO_STUDENTS[i].sid === sid && DEMO_STUDENTS[i].name === normalizeName(name)) return DEMO_STUDENTS[i];
     }
-    var rows = syncRoster();
-    for(i=0;i<rows.length;i++){
-      if(String(rows[i].学号) === sid && String(rows[i].姓名) === name) return rows[i];
-    }
-    return null;
+    return rosterMatch(sid, name);
   }
   function checkTeacherCode(code){
     if(window.ClassFlowCloud && window.ClassFlowCloud.checkTeacherCode) return !!window.ClassFlowCloud.checkTeacherCode(code);
@@ -287,8 +324,8 @@
     var hint = el("isdAuthHint");
     if(hint){
       hint.textContent = state.draftRole === "teacher"
-        ? "教师入口：工号 T0001 + 演示口令 isad-teacher-2026，核验通过后自动创建/绑定班级码，可邀请全班学生加入。"
-        : "学生入口：学号 + 实名 + 教师给出的班级码（演示班级码 ISAD-2026）；核验后身份锁定。";
+        ? "教师入口：工号 T0001 + 演示口令 isad-teacher-2026，核验通过后自动创建/绑定班级码，可先导入学期课程名单。"
+        : "学生入口：学号 + 姓名（须与教师导入的课程名单完全一致）+ 班级码（演示班级码 ISAD-2026）；核验后身份锁定。";
     }
     var lock = el("isdLockNote");
     if(lock) hidden(lock, !state.identity);
@@ -312,7 +349,17 @@
       }
       if(!/^\d{8,12}$/.test(sid)){ return authError("学号需为 8–12 位数字"); }
       var hit = findStudent(sid, name);
-      if(!hit){ return authError("学号与实名未匹配课程名单，学生身份核验失败"); }
+      if(!hit){
+        if(rosterLocked()){
+          if(rosterHasSid(sid)){
+            return authError("姓名与课程名单不一致：学号 " + sid + " 在教师导入的名单中，但姓名不匹配，请填写与名单完全一致的姓名");
+          }
+          return authError("学号 " + sid + " 不在教师导入的课程名单中，无法加入班级，请联系授课教师核对名单");
+        }
+        return authError("学号与实名未匹配课程名单，学生身份核验失败");
+      }
+      var realName = hit.name || normalizeName(name);
+      var realMajor = hit.major || hit.专业 || "未填写";
       var clsObj = state.classes[joinCode];
       if(!clsObj){ return authError("班级码 " + esc(joinCode) + " 不存在，请向授课教师确认班级码"); }
       /* 防止同一学号冒充加入多个班级 */
@@ -325,10 +372,10 @@
       var already = clsObj.members && clsObj.members.some(function(m){ return m.sid === sid; });
       if(!already){
         if(!clsObj.members) clsObj.members = [];
-        clsObj.members.push({ sid:sid, name:name, major:hit.专业 || hit.major || "", joinedAt:now(), status:"正常" });
+        clsObj.members.push({ sid:sid, name:realName, major:realMajor, joinedAt:now(), status:"正常" });
       }
       state.classCode = joinCode;
-      state.identity = { role:"student", name:name, sid:sid, major:hit.专业 || hit.major || "",
+      state.identity = { role:"student", name:realName, sid:sid, major:realMajor,
         course:clsObj.course || course, className:clsObj.className || className,
         teacherName:clsObj.teacherName || "授课教师", classCode:joinCode, time:now(), locked:true };
     } else {
@@ -625,14 +672,29 @@
       var members = c.members || [];
       var st = classStats(c);
       var task = signTask(c.code);
+      var locPass = 0;
+      if(task && task.records){
+        for(var rsid in task.records){ if(task.records[rsid] && task.records[rsid].locOk) locPass++; }
+      }
+      var locNote = task && task.active
+        ? (task.locOn
+            ? '位置核验 <b>已开启</b> · 半径 <b>' + (task.radius || 80) + ' 米</b>' +
+              (task.anchor ? ' · 教室锚点 ' + Number(task.anchor.lat).toFixed(4) + ', ' + Number(task.anchor.lng).toFixed(4) +
+                '（教师机精度 ±' + (task.anchor.acc || 0) + ' 米）' : '') +
+              ' · 位置通过 <b>' + locPass + '</b> 人'
+            : '位置核验 <b>未开启</b>（仅校验动态密码；可结束签到后重新发布并勾选同位置核验）')
+        : '';
       var signBlock = task && task.active
         ? '<div class="isd-sign-card"><div><span>当前动态签到密码（发给学生，勿外传）</span>' +
           '<b class="isd-sign-code">' + esc(task.code) + '</b>' +
           '<small>发布于 ' + esc((task.issuedAt || "").slice(11,19) || "刚刚") + ' · 已签到 <b>' + st.signed +
-          '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）</small></div>' +
+          '</b> / 应到 <b>' + (st.total - st.leave) + '</b>（请假 ' + st.leave + ' 人免签到）<br>' + locNote + '</small></div>' +
           '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">刷新密码</button>' +
           '<button type="button" class="ghost" onclick="ISADClassroom.closeSignin()">结束签到</button></div></div>'
-        : '<div class="isd-sign-card idle"><div><span>课堂签到</span><small>尚未发布本节课的动态签到密码。课前可先点学生姓名登记请假，再发布密码让学生签到。</small></div>' +
+        : '<div class="isd-sign-card idle"><div><span>课堂签到</span><small>尚未发布本节课的动态签到密码。课前可先点学生姓名登记请假，再发布签到；开启「同位置核验」时，教师机与学生机需同处教室半径内（浏览器定位）。</small>' +
+          '<div class="isd-sign-opts"><label class="isd-check"><input type="checkbox" id="isdSignLocOn"' + (lastSignOpt.locOn ? ' checked' : '') + '> 同位置核验（师生需在教室半径内）</label>' +
+          '<label>签到半径 <input type="number" id="isdSignRadius" min="10" max="1000" step="5" value="' + (lastSignOpt.radius || 80) + '" inputmode="numeric"> 米</label></div>' +
+          '<div class="isd-sign-error" id="isdSignLocError" role="alert" hidden></div></div>' +
           '<div class="acts"><button type="button" onclick="ISADClassroom.publishSignin()">发布动态签到密码</button></div></div>';
       box.innerHTML =
         '<div class="isd-code-card"><span>本班班级码（发给学生加入）</span><b>' + esc(c.code) + '</b>' +
@@ -640,21 +702,27 @@
         '<button type="button" onclick="ISADClassroom.resetClassCode()">更换班级码</button></div></div>' +
         '<p class="isd-map-key">' + esc(id.course || c.course) + ' · ' + esc(id.className || c.className) +
         ' · 名单共 <b>' + st.total + '</b> 人。学生输入班级码后，举手、提问、作业、公告与弹幕都会归属到本班。</p>' +
+        '<p class="isd-map-key">名单状态：' + (rosterLocked()
+          ? (state.rosterSource === "teacher" ? '已由教师导入 <b>' : '演示名单 <b>') + rosterRows().length + ' 人</b> · 更新于 ' +
+            esc((state.rosterAt || "").slice(0,16).replace("T"," ") || "刚刚") +
+            '（学生进入班级所填学号、姓名必须与此名单完全一致）'
+          : '<b>尚未导入课程名单</b>，当前沿用演示名单；导入后教师上传的名单即为唯一准入依据') + '</p>' +
         '<div class="isd-stat-row"><span>正常 <b>' + st.normal + '</b></span><span>请假 <b>' + st.leave +
         '</b></span><span>缺勤 <b>' + st.absent + '</b></span><span>已签到 <b>' + st.signed + '</b></span></div>' +
         signBlock +
-        '<div class="isd-roster-import"><b>① 导入课程名单（CSV / TXT）</b>' +
-        '<p>支持「学号,姓名,专业」或「序号,学号,姓名,专业」，可直接粘贴或上传文件；导入后即成为本班名单，学生凭学号+实名+班级码核验加入。</p>' +
+        '<div class="isd-roster-import"><b>① 学期开始前导入课程名单（CSV / TXT）</b>' +
+        '<p>支持「学号,姓名,专业」或「序号,学号,姓名,专业」，可直接粘贴或上传文件。<b>导入会覆盖本班名单</b>：学生进入班级时填写的学号与姓名必须与名单完全一致；被移出名单的已登录学生会同步失效。</p>' +
         '<textarea id="isdRosterText" placeholder="示例：&#10;序号,学号,姓名,专业&#10;1,2503408001,张三,信息资源管理&#10;2,2503408002,李四,图书馆学"></textarea>' +
         '<div class="acts"><label class="isd-file-btn">选择 CSV/TXT 文件<input type="file" id="isdRosterFile" accept=".csv,.txt"></label>' +
-        '<button type="button" onclick="ISADClassroom.importClassRoster()">导入到本班名单</button>' +
+        '<button type="button" onclick="ISADClassroom.importClassRoster()">导入并覆盖本班名单</button>' +
         '<button type="button" class="ghost" onclick="ISADClassroom.loadDemoRoster()">装载演示名单</button></div></div>' +
         '<p class="isd-map-key">② 课前请假登记：点击下方<b>学生姓名</b>即可快速切换「请假 / 正常」，也可点右侧状态按钮标记缺勤；所有变更同步到「课堂点名」与入仓补丁。</p>' +
         '<div class="isd-list">' + (members.length ? members.map(function(m){
           var a = attStatus(m.sid);
           var rec = signRec(c.code, m.sid);
           var signTag = a === "请假" ? '<span class="tag muted">免签到</span>'
-            : (rec ? '<span class="tag ok">已签到 ' + esc((rec.time || "").slice(11,16)) + '</span>'
+            : (rec ? '<span class="tag ok">已签到 ' + esc((rec.time || "").slice(11,16)) +
+                     (rec.locOk && rec.distance != null ? ' · 距' + esc(rec.distance) + 'm' : '') + '</span>'
                    : '<span class="tag warn">未签到</span>');
           function btn(status, cls){
             return '<button type="button" class="' + cls + (a === status ? ' on' : '') +
@@ -670,13 +738,20 @@
       var recS = signRec(c.code, id.sid);
       var myAtt = attStatus(id.sid);
       var signMsg = !taskS || !taskS.active ? "当前没有进行中的课堂签到"
-        : (recS ? "签到成功 · " + esc((recS.time || "").slice(11,19))
-          : (myAtt === "请假" ? "你已登记请假，本次免签到" : "课堂点名进行中，请输入教师发布的动态密码"));
+        : (recS ? "签到成功 · " + esc((recS.time || "").slice(11,19)) +
+            (recS.locOk && recS.distance != null ? " · 位置核验通过（距教室约 " + esc(recS.distance) + " 米）"
+              : (recS.method === "仅动态密码" ? " · 仅动态密码" : ""))
+          : (myAtt === "请假" ? "你已登记请假，本次免签到"
+            : (taskS.locOn
+                ? "课堂点名进行中：请输入动态密码，并在教室半径 " + (taskS.radius || 80) + " 米内完成位置核验"
+                : "课堂点名进行中，请输入教师发布的动态密码")));
       var signBtn = taskS && taskS.active && !recS && myAtt !== "请假"
-        ? '<button type="button" onclick="ISADClassroom.openSigninModal()">立即签到</button>' : '';
+        ? '<button type="button" onclick="ISADClassroom.openSigninModal()">' +
+          (taskS.locOn ? '立即签到（密码 + 位置核验）' : '立即签到') + '</button>' : '';
       box.innerHTML =
         '<div class="isd-code-card student"><span>你所在的班级</span><b>' + esc(c.code) + '</b>' +
-        '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) + '</small></div>' +
+        '<small>授课教师：' + esc(c.teacherName || "授课教师") + ' · ' + esc(c.course) + ' · ' + esc(c.className) +
+        ' · 已通过课程名单核验</small></div>' +
         '<div class="isd-sign-card student"><div><span>课堂签到</span><small>' + signMsg + '</small></div>' +
         '<div class="acts">' + signBtn + '</div></div>' +
         '<p class="isd-map-key">加入本班后，你的举手、提问、课堂练习与作业提交都会带上班级码，教师可按班管理；你不能查看或切换其他班级。</p>' +
@@ -1270,41 +1345,70 @@
     }
     return out;
   }
-  function syncRosterToClassFlow(rows){
-    state.roster = rows.map(function(r){ return { "序号":rows.indexOf(r)+1, "学号":r.sid, "姓名":r.name, "专业":r.major, "状态":"正常" }; });
+  function syncRosterToClassFlow(rows, replace){
+    var oldBySid = {};
+    rosterRows().forEach(function(x){ oldBySid[String(x.学号)] = x; });
+    state.roster = rows.map(function(r, i){
+      var prev = oldBySid[String(r.sid)];
+      return { "序号":i+1, "学号":r.sid, "姓名":r.name, "专业":r.major || "未填写",
+        "状态":(prev && prev.状态) || "正常" };
+    });
     if(window.ClassFlow && window.ClassFlow.getRoster){
       var r = window.ClassFlow.getRoster();
       if(r && r.学生){
-        var map = {};
-        r.学生.forEach(function(s){ map[String(s.学号)] = s; });
-        rows.forEach(function(x){
-          if(map[x.sid]){ map[x.sid].姓名 = x.name; map[x.sid].专业 = x.major; }
-          else r.学生.push({ "学号":x.sid, "姓名":x.name, "专业":x.major, "状态":"正常" });
+        var list = state.roster.map(function(x){
+          return { "序号":x.序号, "学号":x.学号, "姓名":x.姓名, "专业":x.专业, "状态":x.状态 };
         });
+        if(replace){
+          r.学生.length = 0;
+          list.forEach(function(x){ r.学生.push(x); });
+          r.更新时间 = now();
+        } else {
+          var map = {};
+          r.学生.forEach(function(s){ map[String(s.学号)] = s; });
+          list.forEach(function(x){
+            if(map[x.学号]){ map[x.学号].姓名 = x.姓名; map[x.学号].专业 = x.专业; }
+            else r.学生.push(x);
+          });
+          r.更新时间 = now();
+        }
         try { localStorage.setItem(ROSTER_KEY, JSON.stringify(r)); } catch(e){}
       }
     }
   }
-  function mergeMembers(rows){
+  /* 教师导入/装载演示名单：整表覆盖本班名单与成员，作为学生准入的唯一依据 */
+  function mergeMembers(rows, source){
     var c = myClass();
-    if(!c) return false;
-    if(!c.members) c.members = [];
-    var have = {};
-    c.members.forEach(function(m){ have[m.sid] = m; });
-    var added = 0;
+    if(!c) return 0;
+    if(!Array.isArray(rows) || !rows.length) return 0;
+    var clean = [], seen = {};
     rows.forEach(function(r){
-      if(!have[r.sid]){
-        c.members.push({ sid:r.sid, name:r.name, major:r.major, joinedAt:now(), status:attStatus(r.sid) });
-        have[r.sid] = true; added++;
-      } else {
-        have[r.sid].name = r.name; have[r.sid].major = r.major;
-      }
+      var sid = String(r.sid || r.学号 || "").trim();
+      var nm = normalizeName(r.name || r.姓名 || "");
+      if(!sid || !nm || seen[sid]) return;
+      seen[sid] = 1;
+      clean.push({ sid:sid, name:nm, major:String(r.major || r.专业 || "未填写").trim() || "未填写" });
     });
-    syncRosterToClassFlow((c.members || []).map(function(m){
-      return { sid:m.sid, name:m.name, major:m.major || "未填写" };
-    }));
+    if(!clean.length) return 0;
+    var oldMembers = {}, keepStatus = {};
+    (c.members || []).forEach(function(m){ oldMembers[m.sid] = m; });
+    rosterRows().forEach(function(x){ keepStatus[String(x.学号)] = x.状态; });
+    c.members = clean.map(function(r){
+      var prev = oldMembers[r.sid];
+      return { sid:r.sid, name:r.name, major:r.major,
+        joinedAt: prev ? prev.joinedAt : now(),
+        status: prev ? (prev.status || attStatus(r.sid)) : attStatus(r.sid) };
+    });
+    state.rosterSource = source || "teacher";
+    state.rosterAt = now();
+    syncRosterToClassFlow(clean, true);
+    /* 若当前已登录学生不在新名单中，立即失效 */
+    if(state.identity && state.identity.role === "student" &&
+       !rosterMatch(state.identity.sid, state.identity.name)){
+      state.identity = null; state.draftRole = "student";
+    }
     save(); refreshAll();
-    return added;
+    return clean.length;
   }
   function importClassRoster(){
     if(!requireRole("teacher", "导入课程名单")) return false;
@@ -1316,8 +1420,8 @@
         var reader = new FileReader();
         reader.onload = function(){
           var rows = parseRosterText(reader.result);
-          var added = mergeMembers(rows);
-          toast(rows.length ? ("已解析 " + rows.length + " 条名单，新增 " + added + " 人") : "未识别到有效名单行（需含学号与姓名）", rows.length ? "" : "warn");
+          var n = mergeMembers(rows, "teacher");
+          toast(n ? ("已读取名单 " + n + " 人，并覆盖为本班课程名单") : "未识别到有效名单行（需含学号与姓名）", n ? "" : "warn");
         };
         reader.readAsText(f.files[0], "utf-8");
         return true;
@@ -1325,35 +1429,131 @@
     }
     var list = parseRosterText(text);
     if(!list.length){ toast("请先粘贴名单或选择 CSV/TXT 文件，格式：学号,姓名,专业", "warn"); return false; }
-    var n = mergeMembers(list);
-    toast("已导入 " + list.length + " 条名单，新增 " + n + " 名学生");
+    var n = mergeMembers(list, "teacher");
+    if(!n){ toast("名单中没有有效的学号与姓名", "warn"); return false; }
+    toast("已导入 " + n + " 人并覆盖本班课程名单，学生须以该名单学号+姓名准入");
     return true;
   }
   function loadDemoRoster(){
     if(!requireRole("teacher", "装载演示名单")) return false;
     var rows = DEMO_STUDENTS.map(function(s){ return { sid:s.sid, name:s.name, major:s.major }; });
-    var n = mergeMembers(rows);
-    toast("已装载演示名单 " + rows.length + " 人（新增 " + n + " 人）");
+    var n = mergeMembers(rows, "demo");
+    toast("已装载演示名单 " + n + " 人，作为本班课程名单");
     return true;
   }
 
-  /* ---------- 课堂动态密码签到 ---------- */
+  /* ---------- 课堂动态密码 + 同位置核验签到 ---------- */
+  var lastSignOpt = { locOn:true, radius:80 };
+  var liveFix = null;   /* 学生端本次签到弹窗内获取到的位置缓存，不落盘 */
   function makeSignCode(){
     return String(1000 + Math.floor(Math.random() * 9000));
+  }
+  function roundCoord(n){ return Math.round(Number(n) * 10000) / 10000; }
+  function fmtDist(d){ d = Number(d) || 0; return d >= 100 ? String(Math.round(d)) : String(Math.round(d * 10) / 10); }
+  /* Haversine 球面距离（米） */
+  function distanceM(a, b){
+    if(!a || !b) return Infinity;
+    var R = 6371000, rad = Math.PI / 180;
+    var dLat = (Number(b.lat) - Number(a.lat)) * rad;
+    var dLng = (Number(b.lng) - Number(a.lng)) * rad;
+    var la1 = Number(a.lat) * rad, la2 = Number(b.lat) * rad;
+    var s = Math.sin(dLat/2) * Math.sin(dLat/2) +
+      Math.cos(la1) * Math.cos(la2) * Math.sin(dLng/2) * Math.sin(dLng/2);
+    return 2 * R * Math.atan2(Math.sqrt(s), Math.sqrt(Math.max(0, 1 - s)));
+  }
+  function geoSupported(){
+    return !!(typeof navigator !== "undefined" && navigator.geolocation &&
+      typeof navigator.geolocation.getCurrentPosition === "function");
+  }
+  function locateOnce(ok, fail){
+    if(!geoSupported()){
+      fail({ code:0, message:"当前浏览器或页面不支持定位（需 HTTPS 或 localhost）" });
+      return;
+    }
+    var done = false, timer = null;
+    function finish(fn, arg){
+      if(done) return; done = true;
+      try { if(timer) clearTimeout(timer); } catch(e){}
+      fn(arg);
+    }
+    try {
+      timer = setTimeout(function(){ finish(fail, { code:3, message:"定位超时，请重试" }); }, 12000);
+    } catch(e){}
+    try {
+      navigator.geolocation.getCurrentPosition(function(p){
+        var co = p && p.coords;
+        if(!co || isNaN(Number(co.latitude)) || isNaN(Number(co.longitude))){
+          finish(fail, { code:2, message:"定位结果无效" }); return;
+        }
+        finish(ok, { lat:Number(co.latitude), lng:Number(co.longitude),
+          acc:Math.max(0, Number(co.accuracy) || 0), at:Date.now() });
+      }, function(e){
+        var m = (e && e.code === 1) ? "定位权限被拒绝，请在浏览器地址栏允许定位"
+          : ((e && e.code === 3) ? "定位超时，请重试" : "无法获取当前位置（请确认系统定位已开启）");
+        finish(fail, { code:(e && e.code) || 2, message:m });
+      }, { enableHighAccuracy:true, timeout:10000, maximumAge:0 });
+    } catch(e){
+      finish(fail, { code:2, message:"定位调用失败" });
+    }
+  }
+  function readSigninOptions(prev){
+    var cb = el("isdSignLocOn");
+    var locOn = (cb && typeof cb.checked === "boolean") ? cb.checked
+      : (prev ? prev.locOn !== false : true);
+    var radEl = el("isdSignRadius");
+    var rv = (radEl && radEl.value !== "" && radEl.value != null) ? parseInt(radEl.value, 10) : NaN;
+    if(!(rv >= 10 && rv <= 1000)) rv = (prev && prev.radius) ? prev.radius : 80;
+    return { locOn:!!locOn, radius:rv };
+  }
+  function signinInlineError(msg){
+    var err = el("isdSignError");
+    if(err){ err.textContent = msg; err.hidden = false; }
+    toast(msg, "warn");
+    return false;
+  }
+  function setSigninLocUi(cls, text){
+    var box = el("isdSignLocBox"), txt = el("isdSignLocText");
+    if(box) box.className = "isd-sign-loc" + (cls ? " " + cls : "");
+    if(txt) txt.textContent = text || "";
   }
   function publishSignin(){
     if(!requireRole("teacher", "发布动态签到密码")) return false;
     var c = myClass();
     if(!c){ toast("未找到当前班级", "warn"); return false; }
     var prev = signTask(c.code);
-    if(!state.signin) state.signin = {};
-    state.signin[c.code] = {
-      code:makeSignCode(), issuedAt:now(), active:true,
-      records:(prev && prev.records) ? prev.records : {}
-    };
-    save(); renderClass(); renderAttendance(); renderQuick();
-    toast("已发布动态签到密码 " + state.signin[c.code].code + "，本班学生端将收到签到弹窗");
-    return true;
+    var opt = readSigninOptions(prev);
+    lastSignOpt = { locOn:!!opt.locOn, radius:opt.radius };
+    var errBox = el("isdSignLocError");
+    if(errBox){ errBox.textContent = ""; errBox.hidden = true; }
+    function commit(anchor){
+      var old = state.signin[c.code];
+      if(!state.signin) state.signin = {};
+      state.signin[c.code] = {
+        code:makeSignCode(), issuedAt:now(), active:true,
+        locOn:!!opt.locOn, radius:opt.radius, anchor:anchor || null,
+        records:(old && old.records) ? old.records : {}
+      };
+      save(); renderClass(); renderAttendance(); renderQuick();
+      toast("已发布动态签到密码 " + state.signin[c.code].code +
+        (opt.locOn ? "（需在半径 " + opt.radius + " 米内签到）" : "（仅密码签到，未启用位置核验）") +
+        "，本班学生端将收到签到弹窗");
+    }
+    if(!opt.locOn){ commit(null); return true; }
+    var eb = el("isdSignLocError");
+    if(eb){ eb.textContent = "正在获取教师机位置作为教室锚点，请在浏览器弹窗中允许定位…"; eb.hidden = false; }
+    var finished = false, ret = false;
+    locateOnce(function(pos){
+      finished = true; ret = true;
+      commit({ lat:roundCoord(pos.lat), lng:roundCoord(pos.lng),
+        acc:Math.round(pos.acc), at:now() });
+    }, function(err){
+      finished = true; ret = false;
+      var msg = "无法获取教师机位置（" + err.message + "），签到未发布。请允许浏览器定位后重试；或取消勾选「同位置核验」仅用动态密码发布。";
+      var box = el("isdSignLocError");
+      if(box){ box.textContent = msg; box.hidden = false; }
+      toast("位置获取失败，签到未发布", "warn");
+    });
+    return finished ? ret : true;
   }
   function closeSignin(){
     if(!requireRole("teacher", "结束签到")) return false;
@@ -1362,6 +1562,27 @@
     t.active = false; save(); renderClass(); renderAttendance(); renderQuick();
     toast("已结束本节课签到"); return true;
   }
+  function refreshStudentFix(t){
+    setSigninLocUi("locating", "正在获取你的位置，需在教室半径 " + (t.radius || 80) + " 米内…");
+    locateOnce(function(pos){
+      var modal = el("isdSignModal");
+      if(modal && modal.hidden) return;
+      liveFix = pos;
+      if(!t.anchor){ setSigninLocUi("fail", "教师尚未设置教室位置锚点，请联系教师重新发布签到"); return; }
+      var d = distanceM(pos, t.anchor), radius = Number(t.radius) || 80;
+      var slack = Math.min(25, pos.acc || 0);
+      if(d <= radius + slack){
+        setSigninLocUi("ok", "位置已就绪：距教室约 " + fmtDist(d) + " 米（要求半径 " + radius + " 米内，定位精度 ±" + Math.round(pos.acc) + " 米）");
+      } else {
+        setSigninLocUi("fail", "当前位置距教室约 " + fmtDist(d) + " 米，超出 " + radius + " 米签到范围");
+      }
+    }, function(err){
+      var modal = el("isdSignModal");
+      if(modal && modal.hidden) return;
+      liveFix = null;
+      setSigninLocUi("fail", "定位失败：" + err.message);
+    });
+  }
   function openSigninModal(){
     if(role() !== "student"){ toast("仅本班学生可签到", "warn"); return false; }
     var c = myClass(), t = c && signTask(c.code);
@@ -1369,11 +1590,17 @@
     var id = state.identity;
     if(attStatus(id.sid) === "请假"){ toast("你已登记请假，本次免签到", "warn"); return false; }
     if(signRec(c.code, id.sid)){ toast("你已完成本次签到", "ok"); return false; }
+    liveFix = null;
     setVal("isdSignInput", "");
     var err = el("isdSignError");
     if(err){ err.textContent = ""; err.hidden = true; }
     var meta = el("isdSignMeta");
-    if(meta) meta.textContent = "班级 " + c.code + " · " + (id.name || "学生") + "（" + id.sid + "）· 请输入教师现场公布的动态密码";
+    if(meta) meta.textContent = "班级 " + c.code + " · " + (id.name || "学生") + "（" + id.sid + "）· 请输入教师现场公布的动态密码" +
+      (t.locOn ? "，并在教室半径 " + (t.radius || 80) + " 米内完成位置核验" : "（本次仅校验密码）");
+    var locBox = el("isdSignLocBox");
+    if(locBox) locBox.hidden = !t.locOn;
+    if(t.locOn) refreshStudentFix(t);
+    else setSigninLocUi("", "");
     hidden(el("isdSignModal"), false);
     var inp = el("isdSignInput");
     if(inp && inp.focus) inp.focus();
@@ -1387,6 +1614,37 @@
     if(t) markSigninPrompted(t.code);
     return true;
   }
+  function completeSignin(c, t, id, loc){
+    if(!t.records) t.records = {};
+    var rec = { time:now(), name:id.name, classCode:c.code };
+    if(loc){
+      rec.locOk = true;
+      rec.distance = Math.round(loc.distance);
+      rec.accuracy = Math.round(loc.acc || 0);
+      rec.method = "动态密码+同位置核验";
+    } else {
+      rec.locOk = false;
+      rec.method = "仅动态密码";
+    }
+    t.records[id.sid] = rec;
+    save(); closeSigninModal(); renderClass(); renderAttendance(); renderQuick();
+    toast(loc ? ("签到成功：" + id.name + "（" + id.sid + "）· 距教室约 " + Math.round(loc.distance) + " 米")
+      : ("签到成功：" + id.name + "（" + id.sid + "）"));
+    return true;
+  }
+  function verifySigninLocation(c, t, id, pos){
+    if(!t.anchor) return signinInlineError("位置核验未通过：教师未设置教室位置锚点，请联系教师重新发布签到");
+    var radius = Number(t.radius) || 80;
+    var d = distanceM(pos, t.anchor);
+    var slack = Math.min(25, Math.max(0, Number(pos.acc) || 0));
+    if(d > radius + slack){
+      liveFix = null;
+      setSigninLocUi("fail", "位置核验未通过：当前距教室约 " + fmtDist(d) + " 米，超出 " + radius + " 米签到范围");
+      return signinInlineError("位置核验未通过：你当前距教室约 " + fmtDist(d) + " 米，超出签到半径 " + radius + " 米，请回到教室后重试");
+    }
+    setSigninLocUi("ok", "位置核验通过：距教室约 " + fmtDist(d) + " 米（半径 " + radius + " 米）");
+    return completeSignin(c, t, id, { distance:d, acc:pos.acc });
+  }
   function submitSignin(){
     if(role() !== "student"){ closeSigninModal(); return false; }
     var c = myClass(), t = c && signTask(c.code), id = state.identity;
@@ -1398,11 +1656,30 @@
       toast("签到密码错误，请重新输入", "warn");
       return false;
     }
-    if(!t.records) t.records = {};
-    t.records[id.sid] = { time:now(), name:id.name, classCode:c.code };
-    save(); closeSigninModal(); renderClass(); renderAttendance(); renderQuick();
-    toast("签到成功：" + id.name + "（" + id.sid + "）");
-    return true;
+    if(!t.locOn){ return completeSignin(c, t, id, null); }
+    var cached = liveFix;
+    if(cached && (Date.now() - cached.at) < 15000){
+      return verifySigninLocation(c, t, id, cached);
+    }
+    /* 需要现场重新定位（异步回调后完成核验） */
+    var finished = false, result = true;
+    var eb = el("isdSignError");
+    if(eb){ eb.textContent = ""; eb.hidden = true; }
+    setSigninLocUi("locating", "正在获取你的位置并核验…");
+    locateOnce(function(pos){
+      finished = true;
+      var modal = el("isdSignModal");
+      if(modal && modal.hidden){ result = true; return; }
+      liveFix = pos;
+      result = verifySigninLocation(c, t, id, pos);
+    }, function(e){
+      finished = true; result = false;
+      var modal = el("isdSignModal");
+      if(modal && modal.hidden) return;
+      setSigninLocUi("fail", "定位失败：" + e.message);
+      signinInlineError("位置核验未通过：无法获取当前位置（" + e.message + "）。请允许浏览器定位后重试。");
+    });
+    return finished ? result : true;
   }
   function maybeShowSigninModal(){
     if(role() !== "student") return false;
@@ -1428,11 +1705,13 @@
       班级码: id.classCode || "",
       操作人: id.name || "未认证",
       角色: id.role || "guest",
-      身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 实名名单匹配 + 班级码" : "未核验"),
+      身份核验: id.role === "teacher" ? "工号 + 教师口令" : (id.role === "student" ? "学号 + 姓名与教师导入课程名单一致 + 班级码" : "未核验"),
       生成时间: now(),
       字段口径:["学号","姓名","状态","状态变更时间","举手时间","提问内容","弹幕内容与发送时间",
         "课堂活跃度统计（仅教师可见）","随堂题目作答","上课/下课与每节课考勤活跃归档",
-        "公告","作业提交文件元信息","课堂签到时间"],
+        "公告","作业提交文件元信息","课堂签到时间","签到位置核验距离与定位精度","课程名单来源与导入时间"],
+      名单来源: state.rosterSource === "teacher" ? "教师导入" : (state.rosterSource === "demo" ? "演示名单" : "未导入"),
+      名单导入时间: state.rosterAt || "",
       名单: state.roster || [],
       考勤变更: state.attendance || {},
       课堂弹幕: cls(state.danmaku),
@@ -1461,6 +1740,8 @@
         for(var ck in (state.signin || {})){
           var t = state.signin[ck];
           out.push({ 班级码:ck, 发布时间:t.issuedAt, 状态:t.active ? "进行中" : "已结束",
+            位置核验:t.locOn ? ("开启（半径 " + (t.radius || 80) + " 米）") : "未开启（仅动态密码）",
+            教室锚点:t.anchor ? { 纬度:t.anchor.lat, 经度:t.anchor.lng, 定位精度米:t.anchor.acc } : null,
             签到记录:t.records || {} });   /* 动态密码本身不入仓 */
         }
         return out;
@@ -1515,10 +1796,10 @@
       '<div class="isd-auth-card">' +
         '<span class="isd-auth-kicker">CLASSFLOW · 课堂身份核验</span>' +
         '<h2>进入课堂前，先证明你是谁</h2>' +
-        '<p>学生须用<b>学号 + 实名 + 班级码</b>加入所在班级；教师须用<b>工号 + 教师口令</b>建班并获得班级码。身份核验后锁定，学生不能自行切换为教师。</p>' +
+        '<p>学生须用<b>学号 + 姓名 + 班级码</b>加入所在班级（学号与姓名必须与教师导入的课程名单完全一致）；教师须用<b>工号 + 教师口令</b>建班、导入名单并获得班级码。课堂签到采用<b>动态密码 + 同位置核验</b>。身份核验后锁定，学生不能自行切换为教师。</p>' +
         '<div class="isd-roles">' +
           '<button type="button" class="isd-role" id="isdRoleStudent" onclick="ISADClassroom.pickRole(\'student\')">' +
-            '<b>我是学生</b><span>学号名单核验 + 输入教师班级码，举手、提问、交作业、课堂练习。</span></button>' +
+            '<b>我是学生</b><span>学号与姓名匹配教师课程名单 + 班级码，签到需动态密码与同位置核验。</span></button>' +
           '<button type="button" class="isd-role" id="isdRoleTeacher" onclick="ISADClassroom.pickRole(\'teacher\')">' +
             '<b>我是教师</b><span>工号 + 口令核验，获得班级码并管理全班点名、公告、作业与提问。</span></button>' +
         '</div>' +
@@ -1538,7 +1819,7 @@
           '<button type="button" class="ghost" onclick="ISADClassroom.switchRole()">教师退出</button>' +
         '</div>' +
         '<p class="isd-lock-note" id="isdLockNote" hidden>身份已锁定：学生不可切换身份；教师退出需二次确认。现场演示可用“演示”面板重置。</p>' +
-        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息只写在你的浏览器本地；真实部署须接入服务端鉴权与一次性班级码。</p>' +
+        '<p class="isd-auth-note">合规边界：本演示不连接教务系统或生产云端，核验信息、名单与定位结果只在本机浏览器比较与留存；真实部署须接入服务端鉴权、名单同步与位置可信校验。</p>' +
       '</div>' +
     '</div>' +
 
@@ -1684,13 +1965,15 @@
 
     '<div class="isd-modal" id="isdSignModal" hidden>' +
       '<div class="isd-modal-card">' +
-        '<span class="isd-auth-kicker">课堂点名 · 动态密码签到</span>' +
-        '<h3>请输入教师发布的签到密码</h3>' +
+        '<span class="isd-auth-kicker">课堂点名 · 动态密码 + 同位置核验</span>' +
+        '<h3>请输入签到密码并完成位置核验</h3>' +
         '<p class="isd-modal-meta" id="isdSignMeta"></p>' +
         '<div class="isd-modal-body">' +
+          '<div class="isd-sign-loc" id="isdSignLocBox" hidden><span class="isd-loc-dot"></span><span id="isdSignLocText"></span></div>' +
           '<label>4 位动态密码<input type="text" id="isdSignInput" maxlength="8" inputmode="numeric" placeholder="例如 4826" ' +
           'onkeydown="if(event.key===\'Enter\')ISADClassroom.submitSignin()"></label>' +
           '<div class="isd-sign-error" id="isdSignError" role="alert" hidden></div>' +
+          '<p class="isd-sign-tip">位置核验：浏览器会请求一次定位权限，仅在本机比较你与教师机的直线距离（默认半径 80 米，可容定位误差）；坐标与距离只保存在本机演示数据中。</p>' +
         '</div>' +
         '<div class="isd-auth-actions"><button type="button" onclick="ISADClassroom.submitSignin()">确认签到</button>' +
         '<button type="button" class="ghost" onclick="ISADClassroom.closeSigninModal()">稍后签到</button></div>' +
@@ -1720,8 +2003,19 @@
     }
     if(info.seat === "student"){
       var sid = info.sid, hit = null;
-      DEMO_STUDENTS.forEach(function(s){ if(s.sid === sid) hit = s; });
-      if(!hit) return false;
+      /* 已导入名单时，座位也必须落在课程名单内，姓名以名单为准 */
+      if(rosterLocked()){
+        var row = rosterBySid(sid);
+        if(!row) return false;
+        hit = { sid:sid, name:normalizeName(row.姓名), major:row.专业 || "未填写" };
+      } else {
+        DEMO_STUDENTS.forEach(function(s){ if(s.sid === sid) hit = s; });
+        if(!hit){
+          var row2 = rosterBySid(sid);
+          if(row2) hit = { sid:sid, name:normalizeName(row2.姓名), major:row2.专业 || "未填写" };
+        }
+        if(!hit) return false;
+      }
       var cc = info.cls || DEMO_CLASS_CODE;
       var clsObj = state.classes[cc];
       if(!clsObj){
@@ -1801,6 +2095,7 @@
     submitAssignment:submitAssignment, openSubmissions:openSubmissions,
     gradeSubmission:gradeSubmission, downloadSubmissionFile:downloadSubmissionFile,
     reloadShared:reloadShared, resetDemo:resetDemo, autoSeat:autoSeat,
+    _rosterLocked:rosterLocked, _rosterMatch:rosterMatch, _distanceM:distanceM,
     PANEL_ACCESS:{ public:PUBLIC_PANELS, teacher:TEACHER_PANELS, student:STUDENT_PANELS },
     _state:function(){ return state; }, _save:save, _broadcast:broadcast
   };
