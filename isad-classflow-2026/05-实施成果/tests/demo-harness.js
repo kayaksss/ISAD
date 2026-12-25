@@ -109,6 +109,16 @@ assert("点击教材小猫会弹出气泡说话", (function(){
   var bubble = document.getElementById("catBubble");
   return !!said && bubble.textContent === said && bubble.className.indexOf("show") > -1;
 })());
+assert("教材图片指向仓库根 images/media，不再误指 html教材 子路径", (function(){
+  var bad = (html.match(/html(?:%E6%95%99%E6%9D%90|教材)\/(?:images|media)\//g) || []).length;
+  var root = (html.match(/kayaksss\.github\.io\/ISAD\/images\//g) || []).length;
+  var media = (html.match(/kayaksss\.github\.io\/ISAD\/media\//g) || []).length;
+  return bad === 0 && root > 500 && media > 50;
+})());
+assert("章节配色统一层已注入（莫兰迪浅底 + 深字高对比）", (function(){
+  return html.indexOf("教材章节配色统一") > -1 && html.indexOf("#isdChapterBody h2.part") > -1 &&
+    html.indexOf("side .navpart") > -1 && html.indexOf("#isdChapterBody th{background:#E5EEEC") > -1;
+})());
 assert("面板层级高于快捷栏，宽面板关闭按钮不被遮挡", (function(){
   var q = /\.isd-quickbar\{[^}]*z-index:(\d+)/.exec(html);
   var p = /\.isd-panel\{[^}]*z-index:(\d+)/.exec(html);
