@@ -76,3 +76,37 @@ $ node --check classflow-classroom.js        → 通过
 $ node tests/demo-harness.js                 → 6 段脚本全 OK，新增 7 项断言 OK
 $ node tests/run-tests.js                    → 30/30 通过（A1/A2/A3 未回归）
 ```
+
+## 7. v2.0 课堂规则增强实现（弹幕 500 并发 / 共识活跃度 / 设备绑定 / 签到窗口 / 免密签退 / 出勤总览）
+
+| 文件 | 作用 |
+| --- | --- |
+| `classflow.js` | Canvas 弹幕引擎（500 并发、队列、0.5×–3.0× 调速、DOM 降级）、压测与统计接口 |
+| `classflow-enhance.css` | 弹幕画布覆盖层、速度滑杆 / 预设 / 压测按钮样式 |
+| `classflow-classroom.js` | 设备绑定与换绑审批、签到限时窗口、教师线下补签、免密签退、出勤总览、补丁扩展 |
+| `classflow-classroom.css` | 设备申请卡、出勤总览卡与明细表、签退卡 / 顶部签退条样式 |
+| `classflow-live.js` | 弹幕 15% 共识活跃度、签退与有效弹幕归档、补丁 / 面板口径 |
+| `build_demo.py` | 双端联调台顶部待审批条与换绑申请流程 |
+| `tests/demo-harness.js` | 演示页可运行性断言（v2.0 新增 11 项，合计 80/80） |
+| `tests/browser-verify-v20.js` / `.txt` | 无头 Chrome 159 + CDP 真实页面验证脚本与输出（26/26） |
+
+### 关键实现点
+
+- **Canvas 弹幕引擎**：`dmEnsureLayer()` 建全屏 `<canvas class="cf-dm-canvas">`；`dmLaneLayout()` 按画布高度与行高划分轨道并用 `laneTail` 记录每条轨道最后一枚弹幕的尾部位置，避免同轨重叠；`dmSpawnNext()` 每帧在 `active.length < DM_MAX_ACTIVE(500)` 且队列非空时放行；`dmTick()` 以 `dt × 速度 × 基准像素/秒` 推进并回收出屏弹幕；队列上限 `DM_QUEUE_LIMIT(2400)`，溢出计入 `dropped`。`state.dmSpeed` 夹在 0.5–3.0 并写入 `isad_classflow_dm_speed_v1`；无 2D 上下文时 `dmShootDom()` 逐条生成 DOM 弹幕，超 500 直接丢弃计数。
+- **共识活跃度**：`dmNorm(text)` 去首尾与内部空白、去尾部标点、转小写；`dmConsensusOf()` 以 `inLesson` 同节课 + 同班级过滤弹幕后按归一内容计数，阈值 `max(2, ceil(班级人数 × 0.15))`；`activityOf(sid, lesson, cons)` 中 `danmaku` 只累计达阈值的条数，另存 `danmakuRaw`（总条数）与 `danmakuInvalid`（未达共识条数），活跃分公式弹幕部分只取有效条数。
+- **设备一机一号**：`deviceId()` 首次生成 `DEV-XXXXXX`；`deviceBlocking(sid)` 判断本机是否已绑定其他学号；`submitIdentity()`、`applySeatIdentity()` 在入座前拦截，`reloadShared()` 在同步时再次校验并把旧账号踢下线；`createDeviceRequest()` 校验原因 ≥4 字、同设备已有 pending 时同目标复用 / 异目标置 `superseded`；`approveDeviceChange()` 仅教师可调，校验设备当前绑定是否仍为申请时的 `fromSid`（否则置 `invalid`），通过后写 `deviceBindings` 并保留原因与审批人。
+- **签到窗口与补签**：`publishSignin()` 记录 `issuedAtMs / durationMin / expiresAt`；`signinOpen(t)` = `t.active && Date.now() <= t.expiresAt`；`signClockTick()` 每秒刷新各剩余时间节点，到点把 `active` 置 false 并写 `closedAt`；`manualSignin(sid)` 由教师调用，写 `records[sid] = {manual:true, method:"教师线下补签", operator, time, name, classCode}` 并恢复考勤正常。
+- **免密签退**：`publishSignout()` 取教室锚点（优先沿用当前签到任务的锚点，否则现场定位）写入 `signout[班级码]`；`submitSignout()` 不读取任何密码输入，只调用 `locateOnce()` 后以 `distanceM()` 比对 `radius + min(25, accuracy)`；成功记录 `locOk / distance / accuracy / method:"同位置签退（免密码）"`。
+- **出勤总览**：`attendanceSummary(c)` 一次遍历成员输出计数与逐人 `state`（请假 / 完整出勤 / 已签到未签退 / 已签到 / 仅签退 / 未签到）；教师端 `renderClass()` 渲染统计卡与 `.isd-att-table` 明细；`signoutPublished` 区分「已签到」与「已签到未签退」；`buildPatch()` 汇总 `课堂签退`、`出勤总览`、`设备绑定`、`设备更换申请`。
+- **双端联调台**：`build_demo.py` 注入 `renderPendingBar()` 与 `decideReq()`，每 1.5 秒刷新待审批条；学生端 `switchStudent()` 检测到目标学号被本机其他账号占用时改为调用 `requestDeviceChangeFor()` 提交申请。
+
+### v2.0 实测证据
+
+```
+$ python build_demo.py                       → 交互演示页 1,254,036 bytes；双端联调台 8,502 bytes
+$ node tests/demo-harness.js                 → 80/80 通过（v2.0 新增 11 项）
+$ node tests/run-tests.js                    → 30/30 通过（A1/A2/A3 未回归）
+$ node tests/browser-verify-v20.js           → 26/26 通过（无头 Chrome 159 + CDP）
+```
+
+真实 Chrome 关键实测值：Canvas 模式 520 条压测 `active=500, peak=500, queued=21, dropped=0`、画布条带非透明像素 >9000；签到窗口 10 分钟 = 600000ms、3 分钟 = 180000ms、999 非法值回退 180000ms；错误密码拒绝、正确密码 + 教室位置内签到 `distance=0`；设备换绑拦截 → 原因必填 → 教师同意后绑定更新为 2503408001 并记录原因/审批人 → 拒绝申请不改绑定；签到超时拒签 → 教师补签 `manual:true, method:"教师线下补签"`；签退 1.1 km 外拒签（提示 1112 米）、22 米处点击即成功（`method:"同位置签退（免密码）"`，`distance:22`）；出勤总览 `完整出勤 1 / 已签到未签退 1 / 线下补签 1` 且页面明细行数与应到一致；补丁含审批结果。
