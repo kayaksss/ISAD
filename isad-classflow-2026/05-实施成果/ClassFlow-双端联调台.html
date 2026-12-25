@@ -27,7 +27,7 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
 <body>
 <div class="top">
   <h1>CLASSFLOW · 双端同屏联调台</h1>
-  <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地课堂数据：发布签到 / 上课 / 发题会即时推给学生端；弹幕 / 举手 / 作答会即时汇总到教师端。课堂活跃度仅教师可见。</span>
+  <span class="tip">左教师端、右学生端共用班级码 <b>ISAD-2026</b> 与同一本地课堂数据：发布签到 / 上课 / 发题会即时推给学生端；弹幕 / 举手 / 作答会即时汇总到教师端。课堂活跃度仅教师可见。教师导入课程名单后，学生学号+姓名须与名单一致才能进班；签到 = 动态密码 + 同位置核验（本机联调即同位置，首次请在浏览器允许定位）。</span>
   <label style="font-size:13px;color:#5A7578">学生端身份：
     <select id="seatSelect" onchange="switchStudent()">
       <option value="2503408007">2503408007 · 王小予</option>
@@ -44,11 +44,11 @@ html,body{margin:0;height:100%;font-family:"PingFang SC","Microsoft YaHei",syste
 <div class="stage">
   <div class="pane">
     <div class="pane-head"><span>教师端 · T0001 / 演示教师</span><small>活跃度、弹幕署名、发题、上课下课</small></div>
-    <iframe id="fTeacher" src="ClassFlow-交互演示.html?cfSeat=teacher"></iframe>
+    <iframe id="fTeacher" allow="geolocation; clipboard-write" src="ClassFlow-交互演示.html?cfSeat=teacher"></iframe>
   </div>
   <div class="pane">
     <div class="pane-head"><span id="stuLabel">学生端 · 2503408007 / 王小予</span><small>签到、弹幕、举手、随堂作答</small></div>
-    <iframe id="fStudent" src="ClassFlow-交互演示.html?cfSeat=student&amp;cfSid=2503408007"></iframe>
+    <iframe id="fStudent" allow="geolocation; clipboard-write" src="ClassFlow-交互演示.html?cfSeat=student&amp;cfSid=2503408007"></iframe>
   </div>
 </div>
 <script>
