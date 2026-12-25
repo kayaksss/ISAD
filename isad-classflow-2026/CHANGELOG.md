@@ -2,6 +2,23 @@
 
 > 项目：ClassFlow 优化与完善（学号 2503408007 王小予）　格式：日期 + 类型 + 改动 + 验证
 
+## [2.0.0] - 2026-12-25
+
+### feat Canvas 弹幕引擎（0.5×–3.0× 调速 / 同屏 500 并发）+ 共识口径弹幕活跃度 + 设备一机一号 + 签到限时与线下补签 + 免密签退 + 出勤总览
+
+- 改动文件：`05-实施成果/classflow.js`、`classflow-enhance.css`、`classflow-classroom.js`、`classflow-classroom.css`、`classflow-live.js`、`build_demo.py`、`ClassFlow-交互演示.html`、`ClassFlow-双端联调台.html`、`tests/demo-harness.js` 及输出、`tests/browser-verify-v20.js` / `.txt`、README、CHANGELOG、06-测试报告、08-AI交互过程证明、现场演示脚本、`05-实施成果/IMPLEMENTATION.md`
+- 改动原因：用户提出六项课堂规则需求——① 弹幕速度可调，同一时间最多要支持快速飞过 500 条；② 弹幕活跃度按「共识口径」计分：一条弹幕必须与全班至少 15% 的同学内容一致才计分，否则只记录不计分；③ 一台设备只能绑定一个学生账号，需更换时由学生申请并说明原因、教师同意后才可换绑；④ 签到限时：发布签到码后默认 10 分钟内有效（时长教师可自由设置），未签上的同学线下找老师修改出勤；⑤ 新增签退：只需位置核实、不需要动态密码；⑥ 签到与签退时间教师可自由设置，结束/签退后教师能直接快速清晰看到后台统计好的班级出勤情况
+- 关键实现：
+  - **Canvas 弹幕引擎**：`classflow.js` 以全屏 `<canvas class="cf-dm-canvas">` + `requestAnimationFrame` 逐帧替换原 DOM 逐条弹幕；按轨道尾端 `laneTail` 分配车道，并发上限 `DM_MAX_ACTIVE = 500`、等待队列上限 2400 条，超限才丢弃并累计 `dropped`；速度 `0.5×–3.0×`（步进 0.1，预设「慢 / 标准 / 快 / 极速」（0.6× / 1× / 1.8× / 2.6×） + 滑杆 + 读数 + 「并发演示 500 条」按钮（脚本接口 `burstDanmaku(n)` 可压测 1–1000 条）），`state.dmSpeed` 持久化到 `isad_classflow_dm_speed_v1`；无 Canvas 环境自动降级 DOM 逐条渲染（超 500 记入 `dropped`）。弹幕面板文案同步改为「只有同一内容达到全班至少 15% 同学发送，才计入弹幕活跃度」
+  - **弹幕共识活跃度**：`classflow-live.js` 新增 `DM_CONSENSUS_RATIO = 0.15`、`dmNorm()`（去空白、去尾部标点、转小写）、`dmConsensus()`；按「当堂课 + 班级」分组统计同内容发送人数，阈值 `max(2, ceil(班级人数 × 15%))`；`activityOf()` 只把达共识的有效条数 `danmaku` 计入活跃分（1 分/条），`danmakuRaw` 记录总条数、`danmakuInvalid` 记录未达共识条数；教师端「课堂活跃度 / 弹幕记录」、课程归档与入仓补丁均区分「有效/总」并标注「未达共识不计分」
+  - **设备一机一号**：`localStorage["isad_device_id_v20"]` 生成 `DEV-XXXXXX` 设备号；共享数据新增 `deviceBindings{deviceId:{sid,name,classCode,boundAt,approvedBy,approvedAt,fromSid,fromName,reason}}` 与 `deviceRequests[]`；`submitIdentity()`、`applySeatIdentity()`、`reloadShared()` 三处统一拦截，一台设备只能绑定/登录一个学生账号（教师身份不占名额）；被拦截后学生须填写更换原因（至少 4 字）提交申请，教师端「设备绑定与更换申请」审批：同意后更新绑定、记录原因/审批人并把旧账号从本设备踢下线；拒绝、失效（绑定已变化）、被同设备新申请替代（superseded）均留痕且不改变原绑定
+  - **签到窗口**：签到任务新增 `issuedAtMs / durationMin / expiresAt / closedAt`，默认 10 分钟，教师可填 1–180 分钟；`signinOpen()` 同时判 `active` 与 `expiresAt`，每秒 `signClockTick()` 刷新剩余时间并到点自动关窗（写入 `closedAt`）；学生超时提交被拒绝并提示「线下找老师修改出勤 / 补签」；教师端成员行新增「补签」按钮 `manualSignin(sid)`，写入 `records[sid] = {manual:true, method:"教师线下补签", operator}` 并置考勤正常
+  - **免密签退**：共享数据新增 `signout[班级码].{active,startAtMs,durationMin,expiresAt,radius,anchor,records,method:"同位置核验（免密码）"}`；教师端可设签退窗口（1–180 分钟，默认 10）与半径（默认 80m）；学生端显示签退卡片与顶部签退条（含剩余时间），`submitSignout()` 只做 Haversine 同位置核验（通过条件 `距离 ≤ 半径 + min(25m, 定位精度)`），不校验任何动态密码，成功记录「同位置签退（免密码）」及距离/精度
+  - **出勤总览**：`attendanceSummary(c)` 输出应到 / 请假 / 已签到（含线下补签）/ 未签到 / 已签退 / 完整出勤 / 已签到未签退 / 仅签退 / 缺勤 / 未签退与逐人判定；教师端「出勤总览」统计卡 + 明细表（学生 / 签到 / 签退 / 判定）随操作实时刷新，签退结束或下课自动关窗后统计完整保留；`buildPatch()` 新增 `课堂签退`、`出勤总览`、`设备绑定`、`设备更换申请`，`课堂签到` 增加 `窗口分钟 / 截止时间 / 关闭时间`（仍不含明文动态密码）
+  - **双端联调台与样式**：联调台顶部新增待审批换绑条（学生端切到已绑定其他账号的学号时改为提交申请，教师端点「同意 / 拒绝」）；`classflow-classroom.css` / `classflow-enhance.css` 补齐签退卡、出勤总览、明细表、设备绑定/申请卡片与弹幕速度控件样式，打印样式隐藏签退条
+- 验证：`python build_demo.py` 重建（交互演示页 1,254,036 bytes；双端联调台 8,502 bytes）；`node --check` 五个脚本与 `python -m py_compile build_demo.py` 通过；`node tests/demo-harness.js` **80/80** 通过（新增 11 项：弹幕速度可调与持久化、弹幕 500 并发上限与排队、共识弹幕 15% 计分与未达共识不计分、设备一机一号拦截与填原因申请、教师拒绝换绑不变、签到默认 10 分钟 / 可自设 / 超时拒绝、线下补签、签退免密码仅位置核验与时长可设、出勤总览实时统计、结束签退后统计保留、补丁字段）；`node tests/run-tests.js` **30/30** 通过；无头 Chrome 159 + CDP 真实页面实测 **26/26** 通过（`tests/browser-verify-v20.js`，输出见 `tests/browser-verify-v20.txt`）：Canvas 模式 + 3.0×/0.5× 调速 + 520 条压测实测 `active=500, peak=500, queued=21, dropped=0` 且画布有像素输出；签到默认 600000ms、改 3 分钟 180000ms、非法 999 回退上次有效值；错误密码拒绝、正确密码 + 教室位置签到成功；同设备换学号被拦截、空原因拒绝、审批通过后绑定更新且旧账号下线、拒绝不变；超时后学生无法签到、教师补签成功；签退窗口 5 分钟/半径 100 米、1.1 km 外拒签（提示 1112 米）、22 米处点击即成功且记录「同位置签退（免密码）」；出勤总览统计与 DOM 明细行数一致（完整出勤 1 / 已签到未签退 1 / 补签 1）；补丁含签退、出勤总览、设备绑定、更换申请且保留审批结果；教师端面板截图人工复核排版正常
+- 边界：以上全部为浏览器本地演示态（`localStorage` + `BroadcastChannel`）——设备号存本地可被清除或改写，考勤坐标可被开发者工具改写，弹幕 500 并发为本机 Canvas 逐帧实测（低端设备帧率与真实并发上限受 CPU/GPU 影响），弹幕 15% 共识只基于本班名单人数计算；生产环境的一机一号、防代签与跨设备并发弹幕需服务端账号风控、设备指纹、服务端鉴权与推送，本交付未将其表述为已实现
+
 ## [1.9.0] - 2026-12-25
 
 ### feat 教师导入名单作为唯一准入依据 + 动态密码与同位置核验签到
