@@ -346,8 +346,33 @@ body{font-size:calc(18px * var(--isd-fs))!important;line-height:1.9}
 .isd-modal-body input{width:100%;font:inherit;font-size:24px;letter-spacing:6px;text-align:center;
   border:1px solid rgba(110,135,142,.45);border-radius:12px;padding:10px;background:#fff;color:#3F5B60}
 .isd-sign-error{margin-top:10px;padding:10px 13px;border-radius:10px;background:#FBECE7;
-  border:1px solid #E0A294;color:#8B3A2B;font-size:14px;font-weight:700}
+  border:1px solid #E0A294;color:#8B3A2B;font-size:14px;font-weight:700;line-height:1.55}
 .isd-sign-error[hidden]{display:none}
+
+/* v1.8 名单准入 + 同位置核验签到 */
+.isd-sign-opts{display:flex;flex-wrap:wrap;gap:10px 16px;align-items:center;margin-top:10px;
+  padding:10px 12px;border-radius:11px;background:rgba(143,175,166,.12);border:1px solid rgba(110,135,142,.24);
+  font-size:13px;color:#3F5B60}
+.isd-sign-opts label{display:inline-flex;align-items:center;gap:6px;font-weight:700;color:#3F5B60}
+.isd-sign-opts .isd-check{font-weight:800;color:#2F4F58}
+.isd-sign-opts input[type=checkbox]{width:17px;height:17px;accent-color:#5B7F86;margin:0}
+.isd-sign-opts input[type=number]{width:72px;font:inherit;font-size:14px;font-weight:700;text-align:center;
+  border:1px solid rgba(110,135,142,.45);border-radius:9px;padding:5px 6px;background:#fff;color:#3F5B60;
+  letter-spacing:0}
+.isd-sign-card .isd-sign-error{width:100%;margin-top:8px}
+.isd-sign-loc{display:flex;align-items:flex-start;gap:9px;margin:0 0 12px;padding:11px 13px;border-radius:11px;
+  background:rgba(110,135,142,.1);border:1px solid rgba(110,135,142,.28);color:#3F5B60;
+  font-size:14px;font-weight:700;line-height:1.55}
+.isd-sign-loc[hidden]{display:none}
+.isd-sign-loc .isd-loc-dot{flex:0 0 10px;width:10px;height:10px;border-radius:50%;margin-top:5px;background:#6E878E}
+.isd-sign-loc.ok{background:rgba(126,154,128,.16);border-color:rgba(126,154,128,.5);color:#3E5F43}
+.isd-sign-loc.ok .isd-loc-dot{background:#5F8A64}
+.isd-sign-loc.fail{background:#FBECE7;border-color:#E0A294;color:#8B3A2B}
+.isd-sign-loc.fail .isd-loc-dot{background:#B4543F}
+.isd-sign-loc.locating .isd-loc-dot{background:#BF9E5C;animation:isdPulse 1s ease-in-out infinite}
+@keyframes isdPulse{0%,100%{opacity:.45}50%{opacity:1}}
+.isd-sign-tip{margin:10px 0 0;font-size:12px;color:#7A756D;line-height:1.6;font-weight:400}
+.isd-att-row .tag.ok{white-space:nowrap}
 
 /* ---------- v1.6 署名弹幕 / 活跃度 / 现场发题 / 上课下课 ---------- */
 .isd-act-table{width:100%;border-collapse:collapse;margin-top:10px;font-size:14px;background:var(--card,#FCFAF7);
