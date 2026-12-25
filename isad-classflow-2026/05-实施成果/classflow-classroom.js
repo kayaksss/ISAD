@@ -700,6 +700,7 @@
     } else if(STUDENT_PANELS[id] && !TEACHER_PANELS[id] && role() !== "student"){
       toast("该面板仅学生身份可见", "warn"); return false;
     }
+    closeDock();
     closePanels();
     var p = el(id);
     if(p) hidden(p, false);
@@ -720,7 +721,18 @@
   }
   function toggleDock(){
     var box = el("isdDockItems");
-    if(box) hidden(box, !box.hidden);
+    if(!box) return;
+    var open = !!box.hidden;
+    hidden(box, !open);
+    var label = el("isdDockLabel");
+    if(label && label.setAttribute) label.setAttribute("aria-expanded", open ? "true" : "false");
+    if(open && box.scrollTop) box.scrollTop = 0;
+  }
+  /* 收起工具坞菜单：选完条目 / 点菜单外 / 按 Esc / 打开面板时都会调用，避免长菜单顶出屏幕后关不掉 */
+  function closeDock(){
+    hidden(el("isdDockItems"), true);
+    var label = el("isdDockLabel");
+    if(label && label.setAttribute) label.setAttribute("aria-expanded", "false");
   }
   function setFont(scale){
     var root = document.documentElement || {};
@@ -2476,7 +2488,7 @@
 
   var DOCK_HTML =
     '<div class="isd-dock" id="isdDock">' +
-      '<button type="button" class="isd-dock-main" id="isdDockLabel" onclick="ISADClassroom.toggleDock()">学习工具</button>' +
+      '<button type="button" class="isd-dock-main" id="isdDockLabel" aria-expanded="false" onclick="ISADClassroom.toggleDock()">学习工具</button>' +
       '<div class="isd-dock-items" id="isdDockItems" hidden>' +
         '<div>' +
           '<button type="button" class="isd-dock-btn" onclick="ISADClassroom.openPanel(\'isdMapPanel\')"><i>图</i>学习地图 / 目录</button>' +
@@ -2681,8 +2693,22 @@
         var k = ev && ev.key;
         if(k !== "Escape" && k !== "Esc") return;
         ["isdTaskModal","isdLessonModal","isdNoticeModal"].forEach(function(id){ hidden(el(id), true); });
+        closeDock();
         closePanels();
       });
+    }
+    /* 工具坞菜单：点菜单里的条目后自动收起；点菜单外任意处也收起（否则长菜单会把按钮顶出屏幕） */
+    if(document.addEventListener && !window.__isdDockBound){
+      window.__isdDockBound = true;
+      document.addEventListener("click", function(ev){
+        var box = el("isdDockItems");
+        if(!box || box.hidden) return;
+        var t = ev && ev.target;
+        var dock = el("isdDock");
+        var inDock = !!(t && dock && t.closest && t.closest("#isdDock") && dock.contains(t));
+        if(!inDock){ closeDock(); return; }
+        if(t.closest(".isd-dock-btn")) closeDock();
+      }, true);
     }
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
     if(window.ISADLive) window.ISADLive.init();
@@ -2691,7 +2717,7 @@
 
   window.ISADClassroom = {
     pickRole:pickRole, submitIdentity:submitIdentity, switchRole:switchRole, showAuth:showAuth,
-    setFont:setFont, toggleDock:toggleDock, openPanel:openPanel, closePanels:closePanels,
+    setFont:setFont, toggleDock:toggleDock, closeDock:closeDock, openPanel:openPanel, closePanels:closePanels,
     askAI:askAI, searchKnowledge:searchKnowledge, renderAI:renderAI, renderMap:renderMap,
     answerQuiz:answerQuiz, nextQuiz:nextQuiz, setQuizSource:setQuizSource,
     ensureAIBank:ensureAIBank, parseBankText:parseBankText, quizBank:quizBank,
