@@ -2,6 +2,18 @@
 
 > 项目：ClassFlow 优化与完善（学号 2503408007 王小予）　格式：日期 + 类型 + 改动 + 验证
 
+## [1.9.0] - 2026-12-25
+
+### feat 教师导入名单作为唯一准入依据 + 动态密码与同位置核验签到
+- 改动文件：`05-实施成果/classflow-classroom.js`、`classflow-live.js`、`classflow-classroom.css`、`build_demo.py`、`ClassFlow-交互演示.html`、`ClassFlow-双端联调台.html`、`tests/demo-harness.js` 及输出、README、CHANGELOG、06-测试报告、08-AI交互过程证明、现场演示脚本
+- 改动原因：用户提出「学期开始前老师先导入课程名单，学生进入班级须学号、姓名都与名单相同」「签到不仅需要签到码，还需要老师和学生电脑在同一位置」
+- 关键实现：
+  - 名单准入：新增共享字段 `rosterSource`（none / demo / teacher）与 `rosterAt`；`findStudent()` 在名单已导入时**只匹配教师名单**的学号+姓名（忽略空格），不再让内置演示名单绕过；`importClassRoster()` 改为**整表覆盖**本班名单与成员（保留既有成员 joinedAt/状态，但移出名单者不再保留）；`applySeatIdentity()` 与 `reloadShared()` 同步执行名单校验，被移出名单的学生端立即失效；`submitIdentity()` 区分提示「不在教师导入的课程名单中」与「姓名与课程名单不一致」
+  - 同位置核验签到：签到任务新增 `locOn`、`radius`（默认 80 米，可填 10–1000）、`anchor{lat,lng,acc,at}`；教师发布时调用 Geolocation 取教师机坐标为教室锚点，定位失败则本次不发布并在面板提示；学生弹窗自动定位（`maximumAge:0` 保证不读旧坐标），并用 Haversine 计算与锚点距离，通过条件为 `distance ≤ radius + min(25, accuracy)`；通过后记录 `locOk/distance/accuracy/method`（仅密码签到记录 `method:"仅动态密码"`）；教师面板展示位置核验摘要、锚点、位置通过人数与每人「距 Xm」，下课归档明细新增「签到位置核验 / 距教室米数」，入仓补丁含位置核验参数与名单来源且仍不含明文密码
+  - 交互与样式：教师「我的班级」新增同位置核验复选框、半径数字输入、发布失败错误条；学生签到弹窗新增位置核验状态条（定位中 / 已就绪 / 超出范围 / 失败）与说明；双端联调台两个 iframe 增加 `allow="geolocation; clipboard-write"` 并在顶部提示名单与同位置规则
+- 验证：重建演示页与联调台；`node tests/demo-harness.js` **69/69** 通过（新增 9 项：名单覆盖/来源、名单外拒绝、姓名不一致拒绝、锚点与距离记录、超距拒绝、半径内通过、取消勾选降级仅密码、教师定位失败阻断、补丁字段）；`node tests/run-tests.js` **30/30** 通过；无头 Chrome + CDP 注入真实定位坐标实测 **10/10** 通过（表单导入名单、名单外拒绝、同坐标就绪、556 米超距拒绝、11 米通过并记录 distance/accuracy、教师面板摘要、双端 iframe allow）
+- 边界：定位与名单校验均为浏览器端本地演示逻辑（名单存共享 localStorage、定位值可被篡改、室内精度有限）；生产环境须服务端鉴权、名单从教务同步、位置由服务端结合校园网/Wi-Fi/蓝牙信标或现场核验并重算落库
+
 ## [1.8.1] - 2026-12-25
 
 ### fix 教材插图 404 + 章节配色统一（莫兰迪浅底深字）
