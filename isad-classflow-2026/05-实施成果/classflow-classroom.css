@@ -68,7 +68,8 @@
 /* ---------- 通用浮层 ---------- */
 .isd-panel{position:fixed;left:18px;bottom:146px;width:min(390px,calc(100vw - 36px));max-height:62vh;
   display:flex;flex-direction:column;background:var(--card,#FCFAF7);border:1px solid var(--line,#E0DAD0);
-  border-radius:20px;box-shadow:0 20px 54px rgba(74,70,62,.26);z-index:9360;overflow:hidden;font-family:inherit}
+  border-radius:20px;box-shadow:0 20px 54px rgba(74,70,62,.26);z-index:9989;overflow:hidden;font-family:inherit}
+/* 说明：快捷栏 sticky 层级 9400，曾盖住宽面板右上角关闭按钮；面板层级提到 9989（仍低于身份遮罩 9990 与弹窗 10020） */
 .isd-panel[hidden]{display:none!important}
 .isd-panel.wide{width:min(720px,calc(100vw - 36px))}
 .isd-head{display:flex;align-items:center;gap:10px;padding:14px 18px;background:linear-gradient(135deg,#6E878E,#93ACA9);
