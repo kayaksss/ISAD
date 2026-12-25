@@ -1765,6 +1765,15 @@
     if(document.querySelector) header = document.querySelector(".topbar");
     if(header && !el("isdQuickBar")) header.insertAdjacentHTML("afterend", QUICK_HTML);
     autoSeat(); listenSync();
+    if(document.addEventListener && !window.__isdEscBound){
+      window.__isdEscBound = true;
+      document.addEventListener("keydown", function(ev){
+        var k = ev && ev.key;
+        if(k !== "Escape" && k !== "Esc") return;
+        ["isdTaskModal","isdLessonModal","isdNoticeModal"].forEach(function(id){ hidden(el(id), true); });
+        closePanels();
+      });
+    }
     renderIdentity(); renderAuth(); renderAI(); renderQuiz(); renderQuick(); refreshAll();
     if(window.ISADLive) window.ISADLive.init();
     if(role() === "student" && !maybeShowNoticeModal()) maybeShowSigninModal();
